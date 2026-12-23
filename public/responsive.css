@@ -1,0 +1,61 @@
+/* ============ AJUSTES PARA CUALQUIER PANTALLA ============ */
+.nav{ max-width:1360px; gap:12px; }
+.brand{ min-width:0; flex-shrink:0; }
+.nav-links{ gap:22px; }
+.nav-links a, .nav-phone{ white-space:nowrap; }
+
+/* Pantallas donde el menú completo no cabe: botón de menú */
+@media(max-width:1279px){
+  .nav-links, .nav-phone{ display:none; }
+  .burger{ display:flex; }
+  .nav-links.open{
+    display:flex; position:absolute; top:100%; left:0; right:0; flex-direction:column;
+    background:var(--white); padding:20px 24px; gap:18px; box-shadow:var(--shadow-md); border-bottom:1px solid var(--line);
+    max-height:calc(100vh - 90px); overflow-y:auto;
+  }
+}
+@media(min-width:1280px) and (max-width:1399px){ .nav-phone{ display:none; } }
+
+/* Las columnas pueden encogerse sin salirse */
+.hero-grid > *, .contact-grid > *, .calc-panel > *, .search-panel > *, .form-row > *{ min-width:0; }
+.calc-field input[type="range"]{ max-width:100%; }
+.toast{ max-width:calc(100% - 52px); }
+
+/* Celulares */
+@media(max-width:640px){
+  .wrap{ padding:0 16px; }
+  .nav{ padding:10px 14px; }
+  .nav-cta{ gap:8px; }
+  .nav-cta a.btn{ display:none; }                 /* "Contacto" sigue en el menú */
+  .brand{ gap:8px; flex-shrink:1; }
+  .brand img{ height:44px; width:44px; }
+  .brand-text .b1{ font-size:16px; }
+  .brand-text .b2{ font-size:11px; }
+  #loginBtn{ font-size:0; width:44px; height:44px; padding:0; flex-shrink:0; }
+  #loginBtn::before{ content:attr(data-icon); font-size:19px; }
+  .hero{ padding-top:104px; }
+  .btn{ white-space:normal; text-align:center; }
+  .calc-panel{ grid-template-columns:minmax(0,1fr); }
+  .calc-inputs, .calc-result{ padding:28px 18px; }
+  .calc-field-head{ flex-wrap:wrap; gap:8px; }
+  .form-card, .contact-info-card, .testi-card, .testi-form-card{ padding:24px 18px; }
+  .modal-overlay{ padding:10px; }
+  .modal-box{ padding:24px 18px; max-height:92vh; }
+  .modal-features{ grid-template-columns:1fr; }
+}
+@media(max-width:340px){
+  .brand-text{ display:none; }
+}
+
+/* Celular acostado: el chat usa toda la altura */
+@media(max-height:520px){
+  .chat-panel{ top:8px; bottom:8px; height:auto; max-height:none; }
+  .chat-head{ padding:6px 10px; }
+  .chat-form.start{ gap:5px; padding:6px; }
+  .chat-form.start > *{ flex-shrink:0; }
+  .chat-panel > div:last-child{ min-height:0; overflow-y:auto; }
+  .chat-panel:has(.chat-form.start) .chat-body{ display:none; }
+  .chat-form input, .chat-form textarea{ padding:7px 10px; }
+  .chat-form button{ padding:8px 16px; }
+  .chat-form textarea{ height:44px; }
+}

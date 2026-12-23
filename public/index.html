@@ -467,6 +467,7 @@
   }
 </style>
 <link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="responsive.css">
 </head>
 <body>
 
@@ -492,7 +493,7 @@
     <div class="nav-cta">
       <a class="nav-phone" href="tel:+50494308708">📞 +504 9430-8708</a>
       <a href="#contacto" class="btn btn-primary btn-sm">Vender / Comprar</a>
-      <button class="btn btn-outline-dark btn-sm" id="loginBtn">🔑 Iniciar sesión</button>
+      <button class="btn btn-outline-dark btn-sm" id="loginBtn" data-icon="🔑">🔑 Iniciar sesión</button>
       <button class="burger" id="burgerBtn" aria-label="Abrir menú"><span></span><span></span><span></span></button>
     </div>
   </nav>
@@ -1211,6 +1212,7 @@ const loginClose = document.getElementById('loginClose');
 const adminBar = document.getElementById('adminBar');
 
 function setAdminUI(){
+  loginBtn.dataset.icon = adminMode ? '🔓' : '🔑';
   loginBtn.textContent = adminMode ? '🔓 Cerrar sesión' : '🔑 Iniciar sesión';
   adminBar.style.display = adminMode ? 'block' : 'none';
   document.dispatchEvent(new CustomEvent('admin-mode', { detail: adminMode }));
