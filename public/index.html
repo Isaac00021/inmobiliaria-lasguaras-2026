@@ -1161,6 +1161,7 @@ function cardHTML(p){
         <span>📐 ${p.area}</span>
       </div>
       <button class="btn btn-outline-dark btn-sm prop-cta" data-detail="${p.id}">Ver detalles</button>
+      ${adminMode ? '' : `<button class="btn btn-primary btn-sm" data-chat="${p.id}">💬 Consultar en chat en vivo</button>`}
     </div>
   `;
 }
@@ -1398,6 +1399,8 @@ propGrid.addEventListener('click', (e)=>{
   }
   const detailBtn = e.target.closest('[data-detail]');
   if(detailBtn){ openModal(detailBtn.dataset.detail); return; }
+  const chatBtn = e.target.closest('[data-chat]');
+  if(chatBtn){ askInChat(chatBtn.dataset.chat); return; }
   const delBtn = e.target.closest('[data-delete]');
   if(delBtn){ deleteProperty(delBtn.dataset.delete); }
 });
@@ -1429,14 +1432,26 @@ function openModal(id){
     </ul>
     <div style="display:flex; gap:12px; flex-wrap:wrap;">
       <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, me interesa la propiedad: ' + p.title)}" target="_blank" rel="noopener" class="btn btn-primary">💬 Consultar por WhatsApp</a>
+      ${adminMode ? '' : '<button class="btn btn-gold" id="modalChatBtn">💬 Consultar en chat en vivo</button>'}
       <button class="btn btn-outline-dark" id="modalCloseBtn">Cerrar</button>
     </div>
   `;
   modalOverlay.classList.add('open');
   document.getElementById('modalClose').addEventListener('click', closeModal);
   document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+  document.getElementById('modalChatBtn')?.addEventListener('click', ()=> askInChat(p.id));
 }
 function closeModal(){ modalOverlay.classList.remove('open'); }
+
+/* abre el chat en vivo con la consulta sobre esa propiedad ya escrita */
+function askInChat(id){
+  const p = PROPERTIES.find(x=>String(x.id)===String(id));
+  if(!p) return;
+  closeModal();
+  const price = fmtL(p.price) + (p.operation === 'renta' ? ' /mes' : '');
+  const text = `Hola, me interesa la propiedad: ${p.title} (${p.location || 'sin ubicación'}, ${price})`;
+  document.dispatchEvent(new CustomEvent('chat-about', { detail: text }));
+}
 modalOverlay.addEventListener('click', (e)=>{ if(e.target === modalOverlay) closeModal(); });
 document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') closeModal(); });
 

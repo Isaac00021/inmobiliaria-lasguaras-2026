@@ -300,6 +300,15 @@
   }
   document.addEventListener('admin-mode', e => setMode(e.detail));
 
+  // consulta desde una publicación: el mensaje queda escrito y el cliente decide enviarlo
+  document.addEventListener('chat-about', e => {
+    if(isAdmin) return;
+    setOpen(true);
+    const text = foot.querySelector('textarea');
+    text.value = e.detail;
+    (foot.querySelector('input') || text).focus();
+  });
+
   render();
   if(typeof adminMode !== 'undefined' && adminMode) setMode(true);
   else schedule(0);
