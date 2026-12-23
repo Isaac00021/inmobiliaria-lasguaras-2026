@@ -1,12 +1,24 @@
 /* ============ CHAT EN VIVO ============ */
 .chat-toggle{
-  position:fixed; right:26px; bottom:26px; z-index:900; height:58px; padding:0 22px; border:none; border-radius:99px;
-  background:var(--red); color:var(--white); font-family:var(--ff-display); font-weight:700; font-size:16px;
-  box-shadow:var(--shadow-md); display:flex; align-items:center; gap:8px;
+  position:fixed; right:14px; bottom:14px; z-index:900; padding:0; border:none; background:none;
+  filter:drop-shadow(0 6px 10px rgba(36,30,27,0.3)); transition:transform .18s ease;
 }
+.chat-toggle:hover{ transform:scale(1.06); }
+.chat-toggle img{ height:112px; width:auto; }
+.chat-toggle .chat-badge{ position:absolute; top:0; right:0; }
+.chat-tag{ position:absolute; left:50%; bottom:0; transform:translateX(-50%); background:var(--red); color:var(--white); border-radius:99px; padding:2px 12px; font-size:13px; font-weight:800; }
+.chat-cloud{
+  position:fixed; right:70px; bottom:118px; z-index:900; width:172px; height:92px; border:none; padding:14px 24px 18px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 172 92' width='172' height='92'%3E%3Cpath d='M40 74C18 78 4 64 12 50C2 38 12 20 34 23C40 6 70 2 84 14C100 1 134 5 138 24C160 22 172 40 160 52C170 68 150 80 128 73C118 86 90 88 80 77C68 86 48 84 40 74Z' fill='white' stroke='%230B3D66' stroke-width='3'/%3E%3Ccircle cx='140' cy='86' r='4' fill='white' stroke='%230B3D66' stroke-width='2'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+  color:var(--blue-deep); font-family:var(--ff-display); font-weight:700; font-size:14px; line-height:1.2;
+  filter:drop-shadow(0 4px 8px rgba(36,30,27,0.2)); animation:float 4s ease-in-out infinite;
+}
+.chat-toggle[hidden], .chat-cloud[hidden], .chat-tag[hidden], .chat-human[hidden]{ display:none; }
+.chat-human{ border:none; border-top:1px solid var(--line); background:var(--cream-2); color:var(--blue-deep); padding:9px; font-weight:800; font-size:13px; flex-shrink:0; }
+.chat-item em{ display:block; font-style:normal; font-size:12px; font-weight:800; color:var(--red-deep); }
 .chat-badge{ background:var(--gold); color:var(--blue-deep); border-radius:99px; min-width:22px; padding:0 6px; font-size:13px; line-height:22px; }
 .chat-panel{
-  position:fixed; right:26px; bottom:96px; z-index:1500; width:360px; height:500px; max-height:calc(100dvh - 120px);
+  position:fixed; right:26px; bottom:26px; z-index:1500; width:360px; height:540px; max-height:calc(100dvh - 40px);
   background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow-lg); border:1px solid var(--line);
   display:flex; flex-direction:column; overflow:hidden;
 }
@@ -36,9 +48,12 @@
 .chat-form button:disabled{ opacity:.6; }
 
 /* el aviso emergente sube para no tapar el botón del chat */
-.toast{ bottom:96px; transform:translateY(calc(100% + 120px)); }
+.toast{ bottom:140px; transform:translateY(calc(100% + 160px)); }
 .toast.show{ transform:translateY(0); }
 
 @media(max-width:520px){
-  .chat-panel{ right:10px; left:10px; width:auto; bottom:94px; }
+  .chat-panel{ right:10px; left:10px; width:auto; bottom:10px; }
+  .chat-toggle{ right:8px; bottom:8px; }
+  .chat-toggle img{ height:92px; }
+  .chat-cloud{ right:52px; bottom:96px; width:148px; height:80px; font-size:12.5px; padding:12px 20px 16px; }
 }

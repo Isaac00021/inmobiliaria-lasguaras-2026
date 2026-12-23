@@ -22,6 +22,10 @@
   let view = 0;               // cambia al cambiar de vista
   let version = 0;            // descarta consultas que quedaron viejas
   let lastActivity = Date.now();
+  let mode = 'human';         // 'ai': contesta el asistente; 'human': contesta un asesor
+  let loaded = false;         // para no sonar al cargar el historial
+  let newestClient = 0;       // último mensaje de cliente que el admin ya escuchó
+  let greeted = false;        // la nube de saludo se oculta después de abrir el chat
 
   /* ---------- utilidades ---------- */
   function el(tag, props = {}, ...children){
@@ -51,21 +55,36 @@
 
   /* ---------- estructura ---------- */
   const badge = el('span', { className:'chat-badge', hidden:true });
-  const toggleText = el('span');
-  const toggle = el('button', { type:'button', className:'chat-toggle' }, toggleText, badge);
+  const toggleText = el('span', { className:'chat-tag', textContent:'Chats' });
+  const toggle = el('button', { type:'button', className:'chat-toggle' },
+    el('img', { src:'mascota.png', alt:'' }), toggleText, badge);
+  const cloud = el('button', { type:'button', className:'chat-cloud' }, el('span', { textContent:'¿En qué te puedo ayudar?' }));
   const title = el('b');
   const subtitle = el('span');
   const backBtn = el('button', { type:'button', textContent:'‹', ariaLabel:'Volver a la lista' });
   const delBtn = el('button', { type:'button', textContent:'🗑️', ariaLabel:'Borrar conversación' });
   const closeBtn = el('button', { type:'button', textContent:'✕', ariaLabel:'Cerrar chat' });
   const head = el('div', { className:'chat-head' }, backBtn, el('div', { className:'chat-title' }, title, subtitle), delBtn, closeBtn);
+  const humanBtn = el('button', { type:'button', className:'chat-human', textContent:'👤 Hablar con un asesor', hidden:true });
   const body = el('div', { className:'chat-body' });
   body.setAttribute('aria-live', 'polite');
   const foot = el('div');
-  const panel = el('div', { className:'chat-panel', hidden:true }, head, body, foot);
+  const panel = el('div', { className:'chat-panel', hidden:true }, head, body, humanBtn, foot);
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Chat en vivo');
-  document.body.append(panel, toggle);
+  document.body.append(panel, cloud, toggle);
+
+  function setMode_(value){
+    mode = value;
+    humanBtn.hidden = isAdmin || !convId || mode !== 'ai';
+    if(!isAdmin) subtitle.textContent = mode === 'ai' ? 'Asistente con IA · no compartás datos sensibles' : 'Lunes a sábado, 8:00 am – 6:00 pm';
+  }
+  function launcher(){
+    toggle.hidden = open;
+    cloud.hidden = open || isAdmin || greeted;
+    toggleText.hidden = !isAdmin;
+    toggle.setAttribute('aria-label', isAdmin ? 'Abrir conversaciones' : 'Abrir chat en vivo');
+  }
 
   function setUnread(n){
     unread = n;
@@ -74,17 +93,28 @@
     document.title = n ? `(${n}) Mensaje nuevo · ${pageTitle}` : pageTitle;
   }
 
-  function beep(){
+  /* Sonido "din-don". Los navegadores solo lo permiten después de que la persona toca la página */
+  let audio = null;
+  function unlockAudio(){
     try{
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      gain.gain.value = 0.08;
-      osc.frequency.value = 880;
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.18);
-      osc.onended = () => ctx.close();
+      if(!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if(audio.state === 'suspended') audio.resume();
     }catch(e){ /* sin sonido */ }
+  }
+  ['pointerdown','keydown'].forEach(type => document.addEventListener(type, unlockAudio, true));
+  function beep(){
+    if(!audio || audio.state !== 'running') return;
+    [[880, 0], [1320, 0.14]].forEach(([freq, delayS]) => {
+      const start = audio.currentTime + delayS;
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+    navigator.vibrate?.(120);
   }
 
   /* ---------- vistas ---------- */
@@ -94,7 +124,8 @@
     lastAt = 0;
     body.replaceChildren();
     foot.replaceChildren();
-    toggleText.textContent = isAdmin ? '📥 Chats' : '💬 Chat en vivo';
+    loaded = false;
+    launcher();
     backBtn.hidden = !(isAdmin && convId);
     delBtn.hidden = !(isAdmin && convId);
 
@@ -112,21 +143,27 @@
         : '¡Hola! 👋 Dejanos tu nombre y tu consulta.' }));
       foot.append(convId ? composer() : startForm());
     }
+    setMode_(mode);
   }
 
-  function paint(messages){
+  function paint(messages, sound = loaded){
     const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
-    let added = false;
+    let added = false, incoming = false;
     messages.forEach(m => {
       if(shown.has(m.id)) return;
       shown.add(m.id);
       lastAt = Math.max(lastAt, m.at);
-      const mine = (m.from === 'admin') === isAdmin;
-      body.append(el('div', { className:'chat-msg ' + (mine ? 'mine' : 'theirs') }, m.text, el('time', { textContent: when(m.at) })));
+      const fromClient = m.from === 'client';
+      const mine = isAdmin ? !fromClient : fromClient;
+      if(isAdmin ? fromClient : !fromClient) incoming = true;
+      if(isAdmin && fromClient) newestClient = Math.max(newestClient, m.at);
+      const who = m.from === 'ai' ? 'Asistente IA · ' : '';
+      body.append(el('div', { className:'chat-msg ' + (mine ? 'mine' : 'theirs') }, m.text, el('time', { textContent: who + when(m.at) })));
       added = true;
     });
     if(added && atBottom) body.scrollTop = body.scrollHeight;
     if(added) lastActivity = Date.now();
+    if(incoming && sound) beep();
   }
 
   function startForm(){
@@ -139,15 +176,18 @@
       e.preventDefault();
       if(name.value.trim().length < 2 || !text.value.trim()) return showToast('Escribí tu nombre y tu consulta');
       button.disabled = true;
+      button.textContent = 'Enviando...';
       try{
         const data = await api('', { method:'POST', body: JSON.stringify({ name:name.value, phone:phone.value, text:text.value }) });
         save({ conv:data.conv, name:name.value.trim(), seen:data.message.at });
+        mode = data.mode;
         render();
-        paint([data.message]);
-        schedule(0);
+        paint([data.message, data.reply].filter(Boolean), Boolean(data.reply));
+        schedule(3000);
       }catch(err){
         showToast('No se pudo enviar. Intentá de nuevo.');
         button.disabled = false;
+        button.textContent = 'Iniciar chat';
       }
     });
     return form;
@@ -166,11 +206,15 @@
       if(!value || button.disabled) return;
       const current = view;
       button.disabled = true;
+      const typing = el('p', { className:'chat-note', textContent:'El asistente está escribiendo...' });
+      if(!isAdmin && mode === 'ai'){ body.append(typing); body.scrollTop = body.scrollHeight; }
       try{
         const data = await api('', { method:'POST', body: JSON.stringify({ conv:convId, text:value }) });
+        typing.remove();
         if(current !== view) return;
         text.value = '';
-        paint([data.message]);
+        paint([data.message, data.reply].filter(Boolean), Boolean(data.reply) && !isAdmin);
+        setMode_(data.mode);
         body.scrollTop = body.scrollHeight;
         schedule(3000);
       }catch(err){
@@ -178,6 +222,7 @@
         if(err.status === 404) return forget();
         showToast('No se pudo enviar. Intentá de nuevo.');
       }finally{
+        typing.remove();
         button.disabled = false;
       }
     });
@@ -188,7 +233,8 @@
     const items = list.map(c => {
       const item = el('button', { type:'button', className:'chat-item' + (c.unread ? ' unread' : '') },
         el('b', {}, c.name, el('small', { textContent: when(c.lastAt) })),
-        el('span', { textContent: (c.lastFrom === 'admin' ? 'Vos: ' : '') + c.lastText }));
+        el('span', { textContent: (c.lastFrom === 'admin' ? 'Vos: ' : c.lastFrom === 'ai' ? 'IA: ' : '') + c.lastText }));
+      if(c.needsHuman) item.append(el('em', { textContent:'🙋 Pide un asesor' }));
       item.addEventListener('click', () => {
         convId = c.id;
         convName = c.name;
@@ -218,16 +264,15 @@
       if(isAdmin && !(open && convId && !document.hidden)){
         const list = await api('?list=1');
         if(current !== version) return;
-        const n = list.filter(c => c.unread).length;
-        if(n > unread) beep();
-        setUnread(n);
+        hear(list);
+        setUnread(list.filter(c => c.unread).length);
         if(open && !convId) paintInbox(list);
       } else if(convId){
         if(isAdmin && ++ticks % 4 === 0){
-          const others = (await api('?list=1')).filter(c => c.unread && c.id !== convId).length;
+          const others = (await api('?list=1')).filter(c => c.id !== convId);
           if(current !== version) return;
-          if(others > unread) beep();
-          setUnread(others);
+          hear(others);
+          setUnread(others.filter(c => c.unread).length);
         }
         const reading = open && !document.hidden;
         const from = reading ? lastAt : (saved.seen || 0);
@@ -236,9 +281,11 @@
         if(current !== version) return;
         if(reading){
           paint(data.messages);
+          loaded = true;
+          setMode_(data.mode);
           if(!isAdmin){ save({ ...saved, seen: Math.max(saved.seen || 0, lastAt) }); setUnread(0); }
         } else if(!isAdmin){
-          const n = data.messages.filter(m => m.from === 'admin' && m.at > (saved.seen || 0)).length;
+          const n = data.messages.filter(m => m.from !== 'client' && m.at > (saved.seen || 0)).length;
           if(n > unread) beep();
           setUnread(n);
         }
@@ -250,6 +297,12 @@
     schedule();
   }
 
+  /* suena si algún cliente escribió algo nuevo */
+  function hear(list){
+    const newest = Math.max(0, ...list.filter(c => c.unread).map(c => c.lastClientAt));
+    if(newest > newestClient){ newestClient = newest; beep(); }
+  }
+
   /* Cada cuánto consultar: más seguido mientras se conversa, para no gastar de más en Netlify */
   function delay(){
     if(isAdmin){
@@ -258,7 +311,7 @@
       return convId ? 5000 : 10000;
     }
     if(!saved.conv || document.hidden) return null;
-    if(!open) return 45000;
+    if(!open) return Date.now() - lastActivity < 30 * 60000 ? 20000 : 45000;
     return Date.now() - lastActivity < 120000 ? 4000 : 15000;
   }
   function schedule(ms){
@@ -274,10 +327,26 @@
     open = value;
     panel.hidden = !open;
     lastActivity = Date.now();
-    if(open){ render(); }
+    if(open){ greeted = true; render(); }
+    else launcher();
     schedule(open ? 0 : undefined);
   }
-  toggle.addEventListener('click', () => setOpen(!open));
+  toggle.addEventListener('click', () => setOpen(true));
+  cloud.addEventListener('click', () => setOpen(true));
+  humanBtn.addEventListener('click', async () => {
+    const current = view;
+    humanBtn.disabled = true;
+    try{
+      const data = await api('', { method:'POST', body: JSON.stringify({ conv:convId, handoff:true }) });
+      if(current !== view) return;
+      paint([data.message, data.reply].filter(Boolean), true);
+      setMode_(data.mode);
+    }catch(err){
+      showToast('No se pudo avisar. Intentá de nuevo.');
+    }finally{
+      humanBtn.disabled = false;
+    }
+  });
   closeBtn.addEventListener('click', () => setOpen(false));
   backBtn.addEventListener('click', () => { convId = null; render(); schedule(0); });
   delBtn.addEventListener('click', async () => {

@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { askAssistant, aiAvailable, HANDOFF_MARK } from '../lib/assistant.mjs';
 
 // Chat en vivo entre visitantes y administrador, guardado en Netlify Blobs.
 //   c/<conversación>                 datos de la conversación (nombre, teléfono, último mensaje)
@@ -10,6 +11,8 @@ import { getStore } from '@netlify/blobs';
 
 const MAX_TEXT = 1000;
 const MAX_MESSAGES = 500;
+const MAX_AI_REPLIES = 20; // por conversación; después pasa a un asesor
+const HANDOFF_TEXT = 'Listo, ya avisé a nuestro equipo. Un asesor te responde por aquí en horario de atención (lunes a sábado, 8:00 am a 6:00 pm).';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const json = (data, status = 200) =>
@@ -42,7 +45,8 @@ export default async (req) => {
           const conv = await store.get(key, { type: 'json' });
           if (!conv) return null;
           const read = (await store.get(`r/${conv.id}`, { type: 'json' })) || 0;
-          return { ...conv, unread: conv.lastFrom === 'client' && conv.lastAt > read };
+          const clientAt = conv.lastClientAt || (conv.lastFrom === 'client' ? conv.lastAt : 0);
+          return { ...conv, lastClientAt: clientAt, unread: clientAt > read };
         })
       );
       return json(all.filter(Boolean).sort((a, b) => b.lastAt - a.lastAt));
@@ -65,17 +69,17 @@ export default async (req) => {
       const read = (await store.get(`r/${id}`, { type: 'json' })) || 0;
       if (conv.lastAt > read) await store.setJSON(`r/${id}`, conv.lastAt);
     }
-    return json({ messages: messages.filter(Boolean) });
+    return json({ messages: messages.filter(Boolean), mode: conv.mode || 'human' });
   }
 
   if (req.method === 'POST') {
     const body = (await req.json().catch(() => null)) || {};
-    const text = clean(body.text, MAX_TEXT);
+    const handoff = body.handoff === true && !isAdmin;
+    const text = handoff ? 'Quiero hablar con un asesor' : clean(body.text, MAX_TEXT);
     if (!text) return json({ error: 'El mensaje está vacío' }, 400);
 
     let id = String(body.conv || '');
     let conv = null;
-    const now = Date.now();
 
     if (id) {
       if (!ID_RE.test(id)) return json({ error: 'Conversación no válida' }, 400);
@@ -87,25 +91,58 @@ export default async (req) => {
     } else {
       // Solo un visitante abre conversaciones nuevas
       const name = clean(body.name, 60);
-      if (isAdmin || name.length < 2) return json({ error: 'Falta el nombre' }, 400);
+      if (isAdmin || handoff || name.length < 2) return json({ error: 'Falta el nombre' }, 400);
       id = crypto.randomUUID();
-      conv = { id, name, phone: clean(body.phone, 30), createdAt: now };
+      conv = { id, name, phone: clean(body.phone, 30), createdAt: Date.now(), mode: aiAvailable() ? 'ai' : 'human' };
     }
 
-    const message = {
-      id: `${now}-${crypto.randomUUID().slice(0, 8)}`,
-      from: isAdmin ? 'admin' : 'client',
-      text,
-      at: now,
+    // Guarda un mensaje y actualiza el resumen de la conversación
+    const add = async (from, value, changes = {}) => {
+      const at = Date.now();
+      const message = { id: `${at}-${crypto.randomUUID().slice(0, 8)}`, from, text: value, at };
+      await store.setJSON(`m/${id}/${message.id}`, message);
+      conv = {
+        ...conv,
+        ...changes,
+        lastAt: at,
+        lastText: value.slice(0, 80),
+        lastFrom: from,
+        ...(from === 'client' ? { lastClientAt: at } : {}),
+      };
+      await store.setJSON(`c/${id}`, conv);
+      return message;
     };
-    await store.setJSON(`m/${id}/${message.id}`, message);
-    await store.setJSON(`c/${id}`, {
-      ...conv,
-      lastAt: now,
-      lastText: text.slice(0, 80),
-      lastFrom: message.from,
-    });
-    return json({ conv: id, message }, 201);
+    const toHuman = { mode: 'human', needsHuman: true };
+
+    // Cuando responde el administrador, la IA deja de contestar en esta conversación
+    const message = await add(
+      isAdmin ? 'admin' : 'client',
+      text,
+      isAdmin ? { mode: 'human', needsHuman: false } : handoff ? toHuman : {}
+    );
+    let reply = null;
+
+    if (handoff) {
+      reply = await add('ai', HANDOFF_TEXT);
+    } else if (!isAdmin && conv.mode === 'ai') {
+      const prefix = `m/${id}/`;
+      const keys = (await keysOf(prefix)).sort();
+      const history = (await Promise.all(keys.slice(-12).map((k) => store.get(k, { type: 'json' })))).filter(Boolean);
+      const limit = (conv.aiReplies || 0) >= MAX_AI_REPLIES;
+      const answer = limit ? null : await askAssistant(history);
+
+      // Mientras la IA pensaba, el administrador pudo haber tomado la conversación
+      conv = (await store.get(`c/${id}`, { type: 'json' })) || null;
+      if (conv && conv.mode === 'ai') {
+        const passes = !answer || answer.includes(HANDOFF_MARK);
+        const clear = answer ? answer.split(HANDOFF_MARK).join('').trim() : '';
+        reply = await add('ai', clear || HANDOFF_TEXT, {
+          aiReplies: (conv.aiReplies || 0) + 1,
+          ...(passes ? toHuman : {}),
+        });
+      }
+    }
+    return json({ conv: id, message, reply, mode: conv?.mode || 'human' }, 201);
   }
 
   if (req.method === 'DELETE') {
