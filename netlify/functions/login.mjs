@@ -25,4 +25,8 @@ export default async (req) => {
   });
 };
 
-export const config = { path: '/api/login' };
+export const config = {
+  path: '/api/login',
+  // Máximo 10 intentos por minuto, para que no puedan adivinar la contraseña a la fuerza
+  rateLimit: { windowLimit: 10, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+};

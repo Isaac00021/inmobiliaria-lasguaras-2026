@@ -466,6 +466,7 @@
     *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; scroll-behavior:auto !important; }
   }
 </style>
+<link rel="stylesheet" href="chat.css">
 </head>
 <body>
 
@@ -1211,6 +1212,7 @@ const adminBar = document.getElementById('adminBar');
 function setAdminUI(){
   loginBtn.textContent = adminMode ? '🔓 Cerrar sesión' : '🔑 Iniciar sesión';
   adminBar.style.display = adminMode ? 'block' : 'none';
+  document.dispatchEvent(new CustomEvent('admin-mode', { detail: adminMode }));
 }
 
 loginBtn.addEventListener('click', ()=>{
@@ -1851,5 +1853,6 @@ loadProperties();
 observeReveal();
 maybeStartCounters();
 </script>
+<script src="chat.js"></script>
 </body>
 </html>
