@@ -52,6 +52,19 @@ export default async (req) => {
       return json(all.filter(Boolean).sort((a, b) => b.lastAt - a.lastAt));
     }
 
+    // Respaldo completo para el administrador
+    if (url.searchParams.has('export')) {
+      if (!isAdmin) return json({ error: 'No autorizado' }, 401);
+      const get = (key) => store.get(key, { type: 'json' });
+      const convs = (await Promise.all((await keysOf('c/')).map(get))).filter(Boolean);
+      const data = [];
+      for (const conv of convs.sort((a, b) => a.createdAt - b.createdAt)) {
+        const keys = (await keysOf(`m/${conv.id}/`)).sort();
+        data.push({ ...conv, messages: (await Promise.all(keys.map(get))).filter(Boolean) });
+      }
+      return json(data);
+    }
+
     // Mensajes de una conversación (solo los posteriores a "since")
     const id = url.searchParams.get('conv') || '';
     if (!ID_RE.test(id)) return json({ error: 'Conversación no válida' }, 400);

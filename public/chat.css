@@ -57,3 +57,5 @@
   .chat-toggle img{ height:92px; }
   .chat-cloud{ right:52px; bottom:96px; width:148px; height:80px; font-size:12.5px; padding:12px 20px 16px; }
 }
+
+.chat-backup{ flex-shrink:0; background:none; border:1.5px dashed var(--blue-deep); color:var(--blue-deep); border-radius:12px; padding:9px; font-weight:800; font-size:13px; }

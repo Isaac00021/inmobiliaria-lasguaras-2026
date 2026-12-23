@@ -245,7 +245,31 @@
       });
       return item;
     });
+    // la app de Android (WebView) no permite descargar archivos, así que ahí no se muestra
+    if(items.length && !/; wv\)/.test(navigator.userAgent)){
+      const backup = el('button', { type:'button', className:'chat-backup', textContent:'⬇️ Descargar respaldo' });
+      backup.addEventListener('click', downloadBackup);
+      items.push(backup);
+    }
     body.replaceChildren(...(items.length ? items : [el('p', { className:'chat-note', textContent:'Todavía no hay mensajes.' })]));
+  }
+
+  /* guarda todas las conversaciones en un archivo que abre Excel */
+  async function downloadBackup(){
+    try{
+      const convs = await api('?export=1');
+      // el apóstrofo evita que Excel ejecute como fórmula lo que escribió un cliente
+      const cell = v => { const t = String(v || ''); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"'; };
+      const names = { client:'Cliente', admin:'Admin', ai:'IA' };
+      const rows = [['Cliente','Teléfono','Fecha','Quién','Mensaje']];
+      convs.forEach(c => c.messages.forEach(m =>
+        rows.push([c.name, c.phone, new Date(m.at).toLocaleString('es-HN'), names[m.from], m.text])));
+      const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
+      const link = el('a', { href: URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' })),
+        download: `chats-las-guaras-${new Date().toISOString().slice(0, 10)}.csv` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    }catch(err){ showToast('No se pudo descargar el respaldo'); }
   }
 
   /* la conversación fue borrada por el administrador */
