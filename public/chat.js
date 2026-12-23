@@ -157,7 +157,7 @@
       const mine = isAdmin ? !fromClient : fromClient;
       if(isAdmin ? fromClient : !fromClient) incoming = true;
       if(isAdmin && fromClient) newestClient = Math.max(newestClient, m.at);
-      const who = m.from === 'ai' ? 'Asistente IA · ' : '';
+      const who = isAdmin && m.from === 'ai' ? 'IA · ' : '';   // solo el admin ve cuáles escribió la IA
       body.append(el('div', { className:'chat-msg ' + (mine ? 'mine' : 'theirs') }, m.text, el('time', { textContent: who + when(m.at) })));
       added = true;
     });
