@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { esAdmin } from '../lib/admin.mjs';
 import { askAssistant, aiAvailable, HANDOFF_MARK } from '../lib/assistant.mjs';
 import { avisarTelefono } from '../lib/aviso.mjs';
 import { fueraDeHorario } from '../lib/horario.mjs';
@@ -37,8 +38,7 @@ export default async (req) => {
   const url = new URL(req.url);
 
   const sent = req.headers.get('x-admin-password');
-  const real = process.env.ADMIN_PASSWORD || '';
-  const isAdmin = real.length > 0 && sent === real;
+  const isAdmin = sent !== null && (await esAdmin(req));
   if (sent !== null && !isAdmin) return json({ error: 'No autorizado' }, 401);
 
   const keysOf = async (prefix) => (await store.list({ prefix })).blobs.map((b) => b.key);

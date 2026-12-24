@@ -1,19 +1,11 @@
 import { getStore } from '@netlify/blobs';
-
-// Revisa que quien escribe (crear/borrar) mande la contraseña correcta de administrador.
-// La contraseña real se configura como variable de entorno ADMIN_PASSWORD en Netlify,
-// nunca queda escrita en este archivo.
-function isAdmin(req) {
-  const sent = req.headers.get('x-admin-password') || '';
-  const real = process.env.ADMIN_PASSWORD || '';
-  return real.length > 0 && sent === real;
-}
+import { esAdmin } from '../lib/admin.mjs';
 
 export default async (req) => {
   const store = getStore('properties');
   const cors = {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type, x-admin-password',
+    'Access-Control-Allow-Headers': 'Content-Type, x-admin-password, x-device-token',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   };
 
@@ -23,19 +15,44 @@ export default async (req) => {
 
   // Cualquier visitante puede LEER la lista de propiedades (sitio público)
   if (req.method === 'GET') {
+    const params = new URL(req.url).searchParams;
+
+    // Una sola foto como imagen, para que el navegador la cargue aparte y la guarde en caché
+    if (params.has('photo')) {
+      const item = await store.get(params.get('photo'), { type: 'json' });
+      const data = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(item?.photos?.[Number(params.get('n')) || 0] || '');
+      if (!data) return new Response('Foto no encontrada', { status: 404, headers: cors });
+      return new Response(Buffer.from(data[2], 'base64'), {
+        headers: {
+          'Content-Type': data[1],
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+          ...cors,
+        },
+      });
+    }
+
     const { blobs } = await store.list();
     const properties = await Promise.all(
       blobs.map((b) => store.get(b.key, { type: 'json' }))
     );
     properties.sort((a, b) => (b?.createdAt || 0) - (a?.createdAt || 0));
-    return new Response(JSON.stringify(properties.filter(Boolean)), {
+    // La lista lleva solo la dirección de cada foto; "v" cambia al editar, para no ver fotos viejas
+    const light = properties.filter(Boolean).map((p) => ({
+      ...p,
+      photos: (p.photos || []).map((photo, n) =>
+        String(photo).startsWith('data:')
+          ? `/api/properties?photo=${encodeURIComponent(p.id)}&n=${n}&v=${p.updatedAt || p.createdAt || 0}`
+          : photo),
+    }));
+    return new Response(JSON.stringify(light), {
       headers: { 'Content-Type': 'application/json', ...cors },
     });
   }
 
   // Crear (POST) o editar (PUT) una propiedad: solo el administrador
   if (req.method === 'POST' || req.method === 'PUT') {
-    if (!isAdmin(req)) {
+    if (!(await esAdmin(req))) {
       return new Response(JSON.stringify({ error: 'No autorizado' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json', ...cors },
@@ -62,6 +79,7 @@ export default async (req) => {
       price: Number(body.price) || 0,
       type: ['casa', 'terreno', 'apartamento'].includes(body.type) ? body.type : 'casa',
       operation: body.operation === 'renta' ? 'renta' : 'venta',
+      status: ['disponible', 'reservada', 'vendida'].includes(body.status) ? body.status : old?.status || 'disponible',
       location: String(body.location || '').slice(0, 120),
       beds: Number(body.beds) || 0,
       baths: Number(body.baths) || 0,
@@ -69,6 +87,7 @@ export default async (req) => {
       // al editar, si no se suben fotos nuevas se conservan las anteriores
       photos: Array.isArray(body.photos) && body.photos.length ? body.photos.slice(0, 6) : old?.photos || [],
       createdAt: old?.createdAt || Date.now(),
+      updatedAt: Date.now(),
     };
 
     await store.setJSON(id, property);
@@ -80,7 +99,7 @@ export default async (req) => {
 
   // Borrar una propiedad: solo el administrador
   if (req.method === 'DELETE') {
-    if (!isAdmin(req)) {
+    if (!(await esAdmin(req))) {
       return new Response(JSON.stringify({ error: 'No autorizado' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json', ...cors },

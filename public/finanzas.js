@@ -142,6 +142,7 @@ export function planAhorro({ valor, prima_porcentaje, ahorro_mensual, ya_ahorrad
 export function buscarPropiedades(properties, { tipo, operacion, ubicacion, precio_maximo, habitaciones_minimas }) {
   const plano = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const found = properties.filter((p) =>
+    p.status !== 'vendida' &&
     (!tipo || p.type === tipo) &&
     (!operacion || p.operation === operacion) &&
     (!ubicacion || plano(`${p.location} ${p.title}`).includes(plano(ubicacion))) &&
@@ -150,7 +151,7 @@ export function buscarPropiedades(properties, { tipo, operacion, ubicacion, prec
   return {
     total: found.length,
     propiedades: found.slice(0, 8).map((p) => ({
-      titulo: p.title, tipo: p.type, operacion: p.operation, ubicacion: p.location,
+      titulo: p.title, estado: p.status || 'disponible', tipo: p.type, operacion: p.operation, ubicacion: p.location,
       precio: p.price > 0 ? L(p.price) : 'consultar', habitaciones: p.beds, banos: p.baths, area: p.area,
     })),
   };

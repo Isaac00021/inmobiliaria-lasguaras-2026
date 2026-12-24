@@ -431,7 +431,21 @@
   }
   .admin-del-btn:hover{ background:var(--red-deep); }
   .modal-gallery{ display:flex; gap:8px; overflow-x:auto; margin:-8px 0 16px; padding-bottom:4px; }
-  .modal-gallery img{ width:70px; height:70px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid var(--line); }
+  .modal-gallery button{ flex-shrink:0; padding:0; border:2px solid transparent; border-radius:12px; background:none; cursor:pointer; }
+  .modal-gallery button.active{ border-color:var(--red); }
+  .modal-gallery img{ display:block; width:70px; height:70px; object-fit:cover; border-radius:10px; }
+  .modal-box .modal-close{ z-index:5; }
+  .modal-box .modal-photo{ height:300px; background:var(--cream-2); }
+  .modal-photo > img{ width:100%; height:100%; object-fit:contain; }
+  .photo-nav{ position:absolute; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,0.92); color:var(--blue-deep); font-size:24px; cursor:pointer; }
+  .photo-nav.prev{ left:10px; }
+  .photo-nav.next{ right:10px; }
+  .photo-count{ position:absolute; bottom:10px; right:10px; background:rgba(0,0,0,0.6); color:#fff; border-radius:99px; padding:3px 10px; font-size:12px; font-weight:700; }
+  .share-btn{ position:absolute; top:58px; right:12px; z-index:2; width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,0.92); display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow-sm); }
+  .prop-views{ font-size:12.5px; font-weight:800; color:var(--ink-soft); }
+  .status-tag{ position:absolute; bottom:12px; right:12px; background:var(--gold); color:var(--blue-deep); border-radius:99px; padding:6px 14px; font-weight:800; font-size:12.5px; text-transform:uppercase; }
+  .status-tag.sold{ background:var(--red); color:#fff; }
+  .modal-photo .status-tag{ bottom:auto; top:12px; left:12px; right:auto; }
 
   /* ============ MODAL ============ */
   .modal-overlay{
@@ -600,6 +614,8 @@
 
     <div id="adminBar" style="display:none; margin-bottom:24px;">
       <button class="btn btn-gold" id="addPropertyBtn">➕ Agregar publicación</button>
+      <button class="btn btn-outline-dark" id="devicesBtn">📱 Mis dispositivos</button>
+      <div id="devicesList" hidden style="margin-top:14px;"></div>
     </div>
 
     <div class="filter-tabs" data-aos>
@@ -607,6 +623,7 @@
       <button data-filter="casa">Casas</button>
       <button data-filter="terreno">Terrenos</button>
       <button data-filter="apartamento">Apartamentos</button>
+      <button data-filter="favoritos">❤️ Favoritos</button>
     </div>
 
     <div class="prop-grid" id="propGrid"></div>
@@ -1021,6 +1038,10 @@
         <label for="loginPass">Contraseña</label>
         <input type="password" id="loginPass" placeholder="••••••••" required>
       </div>
+      <div class="form-group" id="loginCodeGroup" hidden>
+        <label for="loginCode">Código que te llegó por ntfy</label>
+        <input type="text" id="loginCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 dígitos">
+      </div>
       <button type="submit" class="btn btn-primary btn-block">Entrar</button>
     </form>
   </div>
@@ -1052,6 +1073,14 @@
             <option value="renta">Renta</option>
           </select>
         </div>
+      </div>
+      <div class="form-group">
+        <label for="pStatus">Estado</label>
+        <select id="pStatus">
+          <option value="disponible">Disponible</option>
+          <option value="reservada">Reservada</option>
+          <option value="vendida">Vendida / rentada</option>
+        </select>
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -1163,7 +1192,47 @@ function propSVG(type){
    RENDER PROPERTIES
 ================================================================== */
 const propGrid = document.getElementById('propGrid');
-const favorites = new Set();
+const FAV_KEY = 'guaras_favoritos';
+const favorites = new Set((()=>{
+  try{ const saved = JSON.parse(localStorage.getItem(FAV_KEY)); return Array.isArray(saved) ? saved : []; }catch(e){ return []; }
+})());
+function saveFavorites(){
+  try{ localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); }catch(e){ /* sin almacenamiento: duran hasta recargar */ }
+}
+
+/* visitas: cuenta una por propiedad, por día y por navegador (nunca las del administrador) */
+let VIEWS = {};
+const VIEWED_KEY = 'guaras_vistas';
+function countView(id){
+  if(adminMode || sessionStorage.getItem('adminPass')) return;
+  const today = new Date().toDateString();
+  let seen = {};
+  try{ seen = JSON.parse(localStorage.getItem(VIEWED_KEY)) || {}; }catch(e){}
+  if(seen[id] === today) return;
+  seen[id] = today;
+  try{ localStorage.setItem(VIEWED_KEY, JSON.stringify(seen)); }catch(e){}
+  fetch(`${API_BASE}/views?id=${encodeURIComponent(id)}`, { method:'POST' }).catch(()=>{});
+}
+async function loadViews(){
+  try{
+    const res = await fetch(`${API_BASE}/views`, { headers:{ 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() } });
+    if(!res.ok) return;
+    VIEWS = await res.json();
+    renderProps(currentTypeFilter);
+  }catch(e){ /* sin contador */ }
+}
+
+/* las vendidas solo las ve el administrador */
+const visible = p => adminMode || p.status !== 'vendida';
+function statusTag(p){
+  if(p.status === 'reservada') return '<span class="status-tag">Reservada</span>';
+  if(p.status === 'vendida') return `<span class="status-tag sold">${p.operation === 'renta' ? 'Rentada' : 'Vendida'}</span>`;
+  return '';
+}
+function shareLink(p){
+  const url = `${location.origin}/p/${encodeURIComponent(p.id)}`;
+  return `https://wa.me/?text=${encodeURIComponent(`Mirá esta propiedad de Las Guaras: ${p.title}, ${fmtL(p.price)}\n${url}`)}`;
+}
 
 function fmtL(n){ return 'L. ' + Number(n||0).toLocaleString('es-HN'); }
 
@@ -1171,7 +1240,7 @@ function fmtL(n){ return 'L. ' + Number(n||0).toLocaleString('es-HN'); }
    general como en los resultados de búsqueda, para no repetir código. */
 function cardHTML(p){
   const cover = (p.photos && p.photos.length)
-    ? `<img src="${p.photos[0]}" alt="${p.title}" style="width:100%; height:100%; object-fit:cover;">`
+    ? `<img src="${p.photos[0]}" alt="${p.title}" loading="lazy" decoding="async" style="width:100%; height:100%; object-fit:cover;">`
     : propSVG(p.type);
   const opLabel = p.operation === 'renta' ? 'Renta' : 'Venta';
   const priceLabel = fmtL(p.price) + (p.operation === 'renta' ? ' /mes' : '');
@@ -1179,11 +1248,14 @@ function cardHTML(p){
     <div class="prop-media">
       ${cover}
       <span class="prop-tag ${p.type==='terreno'?'terreno':''}">${opLabel} · ${p.type}</span>
-      <button class="fav-btn" data-id="${p.id}" aria-label="Guardar favorito">🤍</button>
+      <button class="fav-btn ${favorites.has(String(p.id)) ? 'active' : ''}" data-id="${p.id}" aria-label="Guardar favorito">${favorites.has(String(p.id)) ? '❤️' : '🤍'}</button>
+      <a class="share-btn" href="${shareLink(p)}" target="_blank" rel="noopener" aria-label="Compartir por WhatsApp">📤</a>
+      ${statusTag(p)}
       ${adminMode ? `<button class="admin-del-btn" data-delete="${p.id}" aria-label="Eliminar propiedad">🗑️</button><button class="admin-edit-btn" data-edit="${p.id}" aria-label="Editar propiedad">✏️ Editar</button>` : ''}
     </div>
     <div class="prop-body">
       <div class="prop-price">${priceLabel}</div>
+      ${adminMode ? `<div class="prop-views">👁️ ${Number(VIEWS[p.id]) || 0} visitas</div>` : ''}
       <div class="prop-title">${p.title}</div>
       <div class="prop-loc">📍 ${p.location || p.loc || ''}</div>
       <div class="prop-specs">
@@ -1192,7 +1264,7 @@ function cardHTML(p){
         <span>📐 ${p.area}</span>
       </div>
       <button class="btn btn-outline-dark btn-sm prop-cta" data-detail="${p.id}">Ver detalles</button>
-      ${p.operation !== 'renta' && p.price > 0 ? `<button class="btn btn-gold btn-sm" data-calc="${p.id}">🧮 Calcular cuota</button>` : ''}
+      ${p.operation !== 'renta' && p.price > 0 && p.status !== 'vendida' ? `<button class="btn btn-gold btn-sm" data-calc="${p.id}">🧮 Calcular cuota</button>` : ''}
       ${adminMode ? '' : `<button class="btn btn-primary btn-sm" data-chat="${p.id}">💬 Consultar en chat en vivo</button>`}
     </div>
   `;
@@ -1201,9 +1273,9 @@ function cardHTML(p){
 function renderProps(filter='todas'){
   currentTypeFilter = filter;
   propGrid.innerHTML = '';
-  const list = PROPERTIES.filter(p => filter === 'todas' || p.type === filter);
+  const list = PROPERTIES.filter(p => visible(p) && (filter === 'todas' || (filter === 'favoritos' ? favorites.has(String(p.id)) : p.type === filter)));
   if(list.length === 0){
-    propGrid.innerHTML = `<p style="grid-column:1/-1; text-align:center; color:var(--ink-soft); padding:40px 0;">${PROPERTIES.length === 0 ? 'Todavía no hay propiedades publicadas. ¡Volvé pronto!' : 'No encontramos propiedades con esos filtros. Probá ajustando tu búsqueda.'}</p>`;
+    propGrid.innerHTML = `<p style="grid-column:1/-1; text-align:center; color:var(--ink-soft); padding:40px 0;">${filter === 'favoritos' ? 'Todavía no tenés favoritos. Tocá el 🤍 en una propiedad.' : PROPERTIES.length === 0 ? 'Todavía no hay propiedades publicadas. ¡Volvé pronto!' : 'No encontramos propiedades con esos filtros. Probá ajustando tu búsqueda.'}</p>`;
     return;
   }
   list.forEach(p => {
@@ -1231,6 +1303,7 @@ async function loadProperties(){
     return;
   }
   renderProps(currentTypeFilter);
+  openShared();
 }
 
 /* ==================================================================
@@ -1247,6 +1320,7 @@ function setAdminUI(){
   loginBtn.textContent = adminMode ? '🔓 Cerrar sesión' : '🔑 Iniciar sesión';
   adminBar.style.display = adminMode ? 'block' : 'none';
   document.dispatchEvent(new CustomEvent('admin-mode', { detail: adminMode }));
+  if(adminMode) loadViews();
 }
 
 loginBtn.addEventListener('click', ()=>{
@@ -1268,10 +1342,13 @@ loginForm.addEventListener('submit', async (e)=>{
   const password = document.getElementById('loginPass').value;
   try{
     const res = await fetch(`${API_BASE}/login`, {
-      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({password})
+      method:'POST', headers:{'Content-Type':'application/json', 'x-device-token': deviceToken()},
+      body: JSON.stringify({ password, code: document.getElementById('loginCode').value.trim(), sendCode: true, name: deviceName() })
     });
     const data = await res.json();
+    if(data.device) localStorage.setItem('guaras_device', data.device);
     if(data.ok){
+      document.getElementById('loginCodeGroup').hidden = true;
       adminMode = true;
       sessionStorage.setItem('adminPass', password);
       setAdminUI();
@@ -1279,6 +1356,10 @@ loginForm.addEventListener('submit', async (e)=>{
       loginOverlay.classList.remove('open');
       loginForm.reset();
       showToast('¡Bienvenido, administrador! 👋');
+    } else if(data.needsCode){
+      document.getElementById('loginCodeGroup').hidden = false;
+      document.getElementById('loginCode').focus();
+      showToast(data.error || 'Aparato nuevo: escribí el código que te llegó');
     } else {
       showToast('Contraseña incorrecta');
     }
@@ -1287,11 +1368,47 @@ loginForm.addEventListener('submit', async (e)=>{
   }
 });
 
+/* dispositivos del administrador */
+function deviceToken(){
+  try{ return localStorage.getItem('guaras_device') || ''; }catch(e){ return ''; }
+}
+function deviceName(){
+  const ua = navigator.userAgent;
+  const system = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone / iPad' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : 'Otro';
+  return system + (/; wv\)/.test(ua) ? ' (app)' : ' (navegador)');
+}
+const devicesList = document.getElementById('devicesList');
+async function showDevices(){
+  const headers = { 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() };
+  const res = await fetch(`${API_BASE}/login`, { headers }).catch(()=>null);
+  if(!res || !res.ok){ showToast('El registro de dispositivos no está activado o no hay conexión'); return; }
+  devicesList.replaceChildren(...(await res.json()).map(d=>{
+    const row = document.createElement('p');
+    const remove = document.createElement('button');
+    row.textContent = `${d.name}${d.current ? ' (este)' : ''} · desde ${new Date(d.createdAt).toLocaleDateString('es-HN')} `;
+    remove.type = 'button';
+    remove.className = 'btn btn-outline-dark btn-sm';
+    remove.textContent = 'Quitar';
+    /* se toca dos veces para confirmar (la app de Android no muestra ventanas de confirmación) */
+    remove.addEventListener('click', async ()=>{
+      if(remove.textContent === 'Quitar'){ remove.textContent = '¿Seguro? Tocá otra vez'; return; }
+      await fetch(`${API_BASE}/login?id=${d.id}`, { method:'DELETE', headers });
+      if(d.current) location.reload(); else showDevices();
+    });
+    row.append(remove);
+    return row;
+  }));
+  devicesList.hidden = false;
+}
+document.getElementById('devicesBtn').addEventListener('click', ()=>{
+  if(devicesList.hidden) showDevices(); else devicesList.hidden = true;
+});
+
 /* si ya había una sesión guardada en este navegador, la restauramos */
 (function restoreSession(){
   const saved = sessionStorage.getItem('adminPass');
   if(saved){
-    fetch(`${API_BASE}/login`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({password:saved}) })
+    fetch(`${API_BASE}/login`, { method:'POST', headers:{'Content-Type':'application/json', 'x-device-token': deviceToken()}, body: JSON.stringify({password:saved}) })
       .then(r=>r.json()).then(d=>{ if(d.ok){ adminMode = true; setAdminUI(); renderProps(currentTypeFilter); } })
       .catch(()=>{});
   }
@@ -1309,12 +1426,13 @@ const pPhotosCount = document.getElementById('pPhotosCount');
 
 let editingId = null;   // null: publicación nueva
 const propFormTitle = propFormOverlay.querySelector('h3');
-const PROP_FIELDS = { pTitle:'title', pType:'type', pOperation:'operation', pPrice:'price', pLocation:'location', pBeds:'beds', pBaths:'baths', pArea:'area', pDesc:'description' };
+const PROP_FIELDS = { pTitle:'title', pType:'type', pOperation:'operation', pStatus:'status', pPrice:'price', pLocation:'location', pBeds:'beds', pBaths:'baths', pArea:'area', pDesc:'description' };
 
 function openPropForm(p){
   editingId = p ? p.id : null;
   propForm.reset();
   if(p) Object.entries(PROP_FIELDS).forEach(([field, key])=>{ document.getElementById(field).value = p[key] ?? ''; });
+  if(p) document.getElementById('pStatus').value = p.status || 'disponible';
   propFormTitle.textContent = p ? 'Editar publicación' : 'Agregar nueva publicación';
   document.getElementById('propFormSubmit').textContent = p ? 'Guardar cambios' : 'Publicar propiedad';
   pPhotosCount.textContent = p ? 'Sin fotos nuevas: se conservan las actuales' : 'Ninguna foto seleccionada';
@@ -1370,6 +1488,7 @@ propForm.addEventListener('submit', async (e)=>{
       title: document.getElementById('pTitle').value.trim(),
       type: document.getElementById('pType').value,
       operation: document.getElementById('pOperation').value,
+      status: document.getElementById('pStatus').value,
       price: document.getElementById('pPrice').value,
       location: document.getElementById('pLocation').value.trim(),
       beds: document.getElementById('pBeds').value,
@@ -1382,7 +1501,7 @@ propForm.addEventListener('submit', async (e)=>{
     const query = editingId ? `?id=${encodeURIComponent(editingId)}` : '';
     const res = await fetch(`${API_BASE}/properties${query}`, {
       method: editingId ? 'PUT' : 'POST',
-      headers:{ 'Content-Type':'application/json', 'x-admin-password': sessionStorage.getItem('adminPass') || '' },
+      headers:{ 'Content-Type':'application/json', 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() },
       body: JSON.stringify(payload)
     });
     if(!res.ok) throw new Error('Error al publicar');
@@ -1408,7 +1527,7 @@ async function deleteProperty(id){
   try{
     const res = await fetch(`${API_BASE}/properties?id=${encodeURIComponent(id)}`, {
       method:'DELETE',
-      headers:{ 'x-admin-password': sessionStorage.getItem('adminPass') || '' }
+      headers:{ 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() }
     });
     if(!res.ok) throw new Error('No autorizado');
     showToast('Propiedad eliminada');
@@ -1447,6 +1566,8 @@ propGrid.addEventListener('click', (e)=>{
     const id = favBtn.dataset.id;
     if(favorites.has(id)){ favorites.delete(id); favBtn.textContent='🤍'; favBtn.classList.remove('active'); }
     else{ favorites.add(id); favBtn.textContent='❤️'; favBtn.classList.add('active'); showToast('Guardado en tus favoritos ❤️'); }
+    saveFavorites();
+    if(currentTypeFilter === 'favoritos') renderProps('favoritos');
     return;
   }
   const detailBtn = e.target.closest('[data-detail]');
@@ -1470,13 +1591,17 @@ const modalBox = document.getElementById('modalBox');
 function openModal(id){
   const p = PROPERTIES.find(x=>String(x.id)===String(id));
   if(!p) return;
-  const cover = (p.photos && p.photos.length) ? `<img src="${p.photos[0]}" alt="${p.title}" style="width:100%; height:100%; object-fit:cover;">` : propSVG(p.type);
+  const photos = p.photos || [];
+  const cover = photos.length
+    ? `<img id="modalPhoto" src="${photos[0]}" alt="${p.title}">${photos.length > 1
+        ? '<button type="button" class="photo-nav prev" data-step="-1" aria-label="Foto anterior">‹</button><button type="button" class="photo-nav next" data-step="1" aria-label="Foto siguiente">›</button><span class="photo-count" id="photoCount"></span>' : ''}`
+    : propSVG(p.type);
   const opLabel = p.operation === 'renta' ? 'Renta' : 'Venta';
   const priceLabel = fmtL(p.price) + (p.operation === 'renta' ? ' /mes' : '');
   modalBox.innerHTML = `
     <button class="modal-close" id="modalClose" aria-label="Cerrar">✕</button>
-    <div class="prop-media">${cover}</div>
-    ${(p.photos && p.photos.length > 1) ? `<div class="modal-gallery">${p.photos.map(ph=>`<img src="${ph}" alt="Foto de ${p.title}">`).join('')}</div>` : ''}
+    <div class="prop-media modal-photo">${cover}${statusTag(p)}</div>
+    ${photos.length > 1 ? `<div class="modal-gallery">${photos.map((ph,i)=>`<button type="button" data-photo="${i}" aria-label="Ver foto ${i+1}"><img src="${ph}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     <h3>${p.title}</h3>
     <div class="prop-price">${priceLabel} <span style="font-size:13px; color:var(--ink-soft); font-weight:700;">· ${opLabel}</span></div>
     <div class="prop-loc" style="margin-bottom:14px;">📍 ${p.location || ''}</div>
@@ -1488,18 +1613,52 @@ function openModal(id){
     </ul>
     <div style="display:flex; gap:12px; flex-wrap:wrap;">
       <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, me interesa la propiedad: ' + p.title)}" target="_blank" rel="noopener" class="btn btn-primary">💬 Consultar por WhatsApp</a>
-      ${p.operation !== 'renta' && p.price > 0 ? '<button class="btn btn-gold" id="modalCalcBtn">🧮 Calcular cuota</button>' : ''}
+      ${p.operation !== 'renta' && p.price > 0 && p.status !== 'vendida' ? '<button class="btn btn-gold" id="modalCalcBtn">🧮 Calcular cuota</button>' : ''}
       ${adminMode ? '' : '<button class="btn btn-gold" id="modalChatBtn">💬 Consultar en chat en vivo</button>'}
+      <a href="${shareLink(p)}" target="_blank" rel="noopener" class="btn btn-outline-dark">📤 Compartir</a>
       <button class="btn btn-outline-dark" id="modalCloseBtn">Cerrar</button>
     </div>
   `;
   modalOverlay.classList.add('open');
+  countView(p.id);
+  if(photos.length > 1) startGallery(photos);
   document.getElementById('modalClose').addEventListener('click', closeModal);
   document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
   document.getElementById('modalCalcBtn')?.addEventListener('click', ()=> calcProperty(p.id));
   document.getElementById('modalChatBtn')?.addEventListener('click', ()=> askInChat(p.id));
 }
 function closeModal(){ modalOverlay.classList.remove('open'); }
+
+/* galería: miniaturas, flechas y deslizar con el dedo */
+function startGallery(photos){
+  const big = document.getElementById('modalPhoto');
+  const thumbs = modalBox.querySelectorAll('[data-photo]');
+  let current = 0, startX = null;
+  function show(i){
+    current = (i + photos.length) % photos.length;
+    big.src = photos[current];
+    document.getElementById('photoCount').textContent = `${current + 1} / ${photos.length}`;
+    thumbs.forEach((t, n) => t.classList.toggle('active', n === current));
+  }
+  thumbs.forEach(t => t.addEventListener('click', ()=> show(Number(t.dataset.photo))));
+  modalBox.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', ()=> show(current + Number(b.dataset.step))));
+  big.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive:true });
+  big.addEventListener('touchend', e => {
+    const move = e.changedTouches[0].clientX - startX;
+    if(Math.abs(move) > 40) show(current + (move < 0 ? 1 : -1));
+  });
+  show(0);
+}
+
+/* un enlace compartido (?p=...) abre esa propiedad */
+let sharedId = new URLSearchParams(location.search).get('p');
+function openShared(){
+  if(!sharedId) return;
+  const p = PROPERTIES.find(x => String(x.id) === sharedId);
+  sharedId = null;
+  if(p && visible(p)) openModal(p.id);
+  else showToast('Esa propiedad ya no está disponible');
+}
 
 /* abre el chat en vivo con la consulta sobre esa propiedad ya escrita */
 function askInChat(id){
@@ -1527,7 +1686,7 @@ document.getElementById('searchBtn').addEventListener('click', ()=>{
 
   propGrid.innerHTML = '';
   let list = PROPERTIES.filter(p=>{
-    let ok = true;
+    let ok = visible(p);
     if(loc) ok = ok && (p.location === loc);
     if(type) ok = ok && p.type === type;
     if(maxPrice) ok = ok && p.price <= Number(maxPrice);

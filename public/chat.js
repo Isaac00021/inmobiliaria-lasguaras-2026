@@ -46,7 +46,7 @@
   }
   async function api(query, options = {}){
     const headers = { 'Content-Type':'application/json' };
-    if(isAdmin) headers['x-admin-password'] = sessionStorage.getItem('adminPass') || '';
+    if(isAdmin) Object.assign(headers, { 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() });
     const res = await fetch('/api/chat' + query, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if(!res.ok) throw Object.assign(new Error(data.error || 'Error de conexión'), { status: res.status });

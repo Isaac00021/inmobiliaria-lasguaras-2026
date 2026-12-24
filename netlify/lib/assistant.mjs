@@ -23,6 +23,7 @@ Reglas:
 - Cuotas, prima, gastos de cierre, capacidad de compra y ahorro: usá SIEMPRE las herramientas. Nunca hagás cuentas vos ni inventés tasas. Copiá las cifras tal como vienen.
 - Si falta un dato necesario (valor, ingreso o ahorro mensual), pedí solo ese. Para lo demás usá los valores por defecto y decí cuáles usaste (prima, tasa y plazo).
 - Aclará que son estimados y que el banco o el notario confirman. Las cifras de referencia son de ${CIFRAS.actualizado}.
+- Si una propiedad dice RESERVADA, avisá que está reservada. Si preguntan por una que no está en la lista, puede que ya no esté disponible.
 - Los cálculos de préstamo son para compras, no para rentas. Si preguntan por una propiedad de la lista, usá su precio.
 - Requisitos usuales de un préstamo (varían según el banco): identidad, constancia de trabajo o de ingresos, recibos de servicios, historial de crédito y documentos de la propiedad.
 - Podés explicar términos (prima, tasa, plazo, escritura, tradición) y ayudar a comparar propiedades de la lista.
@@ -64,7 +65,8 @@ async function loadProperties() {
   const store = getStore('properties');
   const { blobs } = await store.list();
   const all = await Promise.all(blobs.map((b) => store.get(b.key, { type: 'json' })));
-  return all.filter(Boolean).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  // las vendidas o rentadas no se le muestran a la IA
+  return all.filter((p) => p && p.status !== 'vendida').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 function propertyList(properties) {
@@ -72,7 +74,7 @@ function propertyList(properties) {
     .slice(0, 40)
     .map((p) =>
       `- ${p.title} | ${p.type} en ${p.operation} | L. ${p.price}${p.operation === 'renta' ? ' al mes' : ''} | ` +
-      `${p.location} | ${p.beds} hab, ${p.baths} baños, ${p.area} | ${String(p.description || '').slice(0, 200)}`
+      `${p.status === 'reservada' ? 'RESERVADA | ' : ''}${p.location} | ${p.beds} hab, ${p.baths} baños, ${p.area} | ${String(p.description || '').slice(0, 200)}`
     );
   return lines.join('\n') || '(no hay propiedades publicadas)';
 }
