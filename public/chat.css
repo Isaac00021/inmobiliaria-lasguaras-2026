@@ -59,3 +59,9 @@
 }
 
 .chat-backup{ flex-shrink:0; background:none; border:1.5px dashed var(--blue-deep); color:var(--blue-deep); border-radius:12px; padding:9px; font-weight:800; font-size:13px; }
+
+/* preguntas rápidas del asistente */
+.chat-quick{ display:flex; gap:6px; overflow-x:auto; padding:8px 10px; border-top:1px solid var(--line); background:var(--white); flex-shrink:0; }
+.chat-quick[hidden]{ display:none; }
+.chat-quick button{ flex-shrink:0; border:1.5px solid var(--line); background:var(--cream); color:var(--blue-deep); border-radius:99px; padding:6px 11px; font-size:12.5px; font-weight:800; }
+@media(max-height:520px){ .chat-quick{ display:none; } }

@@ -66,10 +66,29 @@
   const closeBtn = el('button', { type:'button', textContent:'✕', ariaLabel:'Cerrar chat' });
   const head = el('div', { className:'chat-head' }, backBtn, el('div', { className:'chat-title' }, title, subtitle), delBtn, closeBtn);
   const humanBtn = el('button', { type:'button', className:'chat-human', textContent:'👤 Hablar con un asesor', hidden:true });
+  /* preguntas rápidas para el asistente con IA */
+  const QUICK = [
+    ['🧮 Calcular cuota', 'Quiero calcular la cuota mensual de una propiedad de L. '],
+    ['📄 Gastos de escritura', '¿Cuánto son los gastos de escritura de una propiedad de L. '],
+    ['💰 ¿Cuánto puedo comprar?', 'Gano al mes L. '],
+    ['🏦 Comparar bancos', 'Compará los planes de préstamo para una propiedad de L. '],
+    ['🐷 Juntar la prima', 'Quiero juntar la prima de una casa de L. '],
+  ];
+  const quick = el('div', { className:'chat-quick', hidden:true }, ...QUICK.map(([label, start]) => {
+    const chip = el('button', { type:'button', textContent:label });
+    chip.addEventListener('click', () => {
+      const text = foot.querySelector('textarea');
+      if(!text) return;
+      text.value = start;
+      text.focus();
+      text.setSelectionRange(start.length, start.length);
+    });
+    return chip;
+  }));
   const body = el('div', { className:'chat-body' });
   body.setAttribute('aria-live', 'polite');
   const foot = el('div');
-  const panel = el('div', { className:'chat-panel', hidden:true }, head, body, humanBtn, foot);
+  const panel = el('div', { className:'chat-panel', hidden:true }, head, body, quick, humanBtn, foot);
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Chat en vivo');
   document.body.append(panel, cloud, toggle);
@@ -77,6 +96,7 @@
   function setMode_(value){
     mode = value;
     humanBtn.hidden = isAdmin || !convId || mode !== 'ai';
+    quick.hidden = isAdmin || (Boolean(convId) && mode !== 'ai');
     if(!isAdmin) subtitle.textContent = mode === 'ai' ? 'Asistente con IA · no compartás datos sensibles' : 'Lunes a sábado, 8:00 am – 6:00 pm';
   }
   function launcher(){

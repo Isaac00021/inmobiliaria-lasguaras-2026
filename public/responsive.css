@@ -59,3 +59,5 @@
   .chat-form button{ padding:8px 16px; }
   .chat-form textarea{ height:44px; }
 }
+
+.apk-btn[hidden]{ display:none; }

@@ -489,6 +489,7 @@
       <li><a href="#calculadora">Calculadora</a></li>
       <li><a href="#testimonios">Testimonios</a></li>
       <li><a href="#contacto">Contacto</a></li>
+      <li class="apk-btn" hidden><a href="LasGuaras.apk" download>📲 Descargar app</a></li>
     </ul>
     <div class="nav-cta">
       <a class="nav-phone" href="tel:+50494308708">📞 +504 9430-8708</a>
@@ -510,6 +511,7 @@
         <div class="hero-actions">
           <a href="#propiedades" class="btn btn-primary">Ver propiedades</a>
           <a href="#contacto" class="btn btn-outline-dark">Quiero vender mi propiedad</a>
+          <a href="LasGuaras.apk" download class="btn btn-gold apk-btn" hidden>📲 Descargar app</a>
         </div>
         <div class="hero-stats">
           <div><b id="statProps">0</b><span>Propiedades activas</span></div>
@@ -1871,5 +1873,11 @@ observeReveal();
 maybeStartCounters();
 </script>
 <script src="chat.js"></script>
+<script>
+/* El botón "Descargar app" solo se muestra en el navegador de un Android (no dentro de la app ni en iPhone) */
+if(/Android/i.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent)){
+  document.querySelectorAll('.apk-btn').forEach(el => el.hidden = false);
+}
+</script>
 </body>
 </html>
