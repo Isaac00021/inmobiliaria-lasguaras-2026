@@ -13,7 +13,8 @@ export async function avisarTelefono(url) {
         title: 'Las Guaras: un cliente espera respuesta',
         message: 'Entrá al chat del sitio para contestarle.',
         priority: 4,
-        click: url,
+        click: 'lasguaras://abrir', // abre la app de Android
+        actions: [{ action: 'view', label: 'Abrir en la web', url }], // para computadora o sin la app
       }),
       signal: AbortSignal.timeout(4000),
     });
