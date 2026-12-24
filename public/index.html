@@ -316,6 +316,8 @@
   .calc-costs dd{ margin:0; text-align:right; font-weight:700; }
   .calc-costs-note{ font-size:11.5px; color:rgba(255,255,255,0.65); margin-top:8px; }
 
+  .admin-edit-btn{ position:absolute; left:12px; bottom:12px; z-index:3; border:none; border-radius:99px; background:var(--white); color:var(--blue-deep); padding:7px 12px; font-weight:800; font-size:13px; box-shadow:var(--shadow-sm); cursor:pointer; }
+
   /* ============ TESTIMONIALS ============ */
   .testi-wrap{ position:relative; max-width:760px; margin:0 auto; }
   .testi-card{
@@ -1178,7 +1180,7 @@ function cardHTML(p){
       ${cover}
       <span class="prop-tag ${p.type==='terreno'?'terreno':''}">${opLabel} · ${p.type}</span>
       <button class="fav-btn" data-id="${p.id}" aria-label="Guardar favorito">🤍</button>
-      ${adminMode ? `<button class="admin-del-btn" data-delete="${p.id}" aria-label="Eliminar propiedad">🗑️</button>` : ''}
+      ${adminMode ? `<button class="admin-del-btn" data-delete="${p.id}" aria-label="Eliminar propiedad">🗑️</button><button class="admin-edit-btn" data-edit="${p.id}" aria-label="Editar propiedad">✏️ Editar</button>` : ''}
     </div>
     <div class="prop-body">
       <div class="prop-price">${priceLabel}</div>
@@ -1190,6 +1192,7 @@ function cardHTML(p){
         <span>📐 ${p.area}</span>
       </div>
       <button class="btn btn-outline-dark btn-sm prop-cta" data-detail="${p.id}">Ver detalles</button>
+      ${p.operation !== 'renta' && p.price > 0 ? `<button class="btn btn-gold btn-sm" data-calc="${p.id}">🧮 Calcular cuota</button>` : ''}
       ${adminMode ? '' : `<button class="btn btn-primary btn-sm" data-chat="${p.id}">💬 Consultar en chat en vivo</button>`}
     </div>
   `;
@@ -1304,7 +1307,25 @@ const propFormClose = document.getElementById('propFormClose');
 const pPhotos = document.getElementById('pPhotos');
 const pPhotosCount = document.getElementById('pPhotosCount');
 
-addPropertyBtn.addEventListener('click', ()=> propFormOverlay.classList.add('open'));
+let editingId = null;   // null: publicación nueva
+const propFormTitle = propFormOverlay.querySelector('h3');
+const PROP_FIELDS = { pTitle:'title', pType:'type', pOperation:'operation', pPrice:'price', pLocation:'location', pBeds:'beds', pBaths:'baths', pArea:'area', pDesc:'description' };
+
+function openPropForm(p){
+  editingId = p ? p.id : null;
+  propForm.reset();
+  if(p) Object.entries(PROP_FIELDS).forEach(([field, key])=>{ document.getElementById(field).value = p[key] ?? ''; });
+  propFormTitle.textContent = p ? 'Editar publicación' : 'Agregar nueva publicación';
+  document.getElementById('propFormSubmit').textContent = p ? 'Guardar cambios' : 'Publicar propiedad';
+  pPhotosCount.textContent = p ? 'Sin fotos nuevas: se conservan las actuales' : 'Ninguna foto seleccionada';
+  propFormOverlay.classList.add('open');
+}
+function editProperty(id){
+  const p = PROPERTIES.find(x=>String(x.id)===String(id));
+  if(p) openPropForm(p);
+}
+
+addPropertyBtn.addEventListener('click', ()=> openPropForm(null));
 propFormClose.addEventListener('click', ()=> propFormOverlay.classList.remove('open'));
 propFormOverlay.addEventListener('click', (e)=>{ if(e.target === propFormOverlay) propFormOverlay.classList.remove('open'); });
 
@@ -1358,8 +1379,9 @@ propForm.addEventListener('submit', async (e)=>{
       photos
     };
 
-    const res = await fetch(`${API_BASE}/properties`, {
-      method:'POST',
+    const query = editingId ? `?id=${encodeURIComponent(editingId)}` : '';
+    const res = await fetch(`${API_BASE}/properties${query}`, {
+      method: editingId ? 'PUT' : 'POST',
       headers:{ 'Content-Type':'application/json', 'x-admin-password': sessionStorage.getItem('adminPass') || '' },
       body: JSON.stringify(payload)
     });
@@ -1368,13 +1390,13 @@ propForm.addEventListener('submit', async (e)=>{
     propForm.reset();
     pPhotosCount.textContent = 'Ninguna foto seleccionada';
     propFormOverlay.classList.remove('open');
-    showToast('¡Propiedad publicada con éxito! 🎉');
+    showToast(editingId ? 'Cambios guardados ✅' : '¡Propiedad publicada con éxito! 🎉');
     await loadProperties();
   }catch(err){
-    showToast('No se pudo publicar. Verificá tu conexión o que el sitio esté en Netlify.');
+    showToast('No se pudo guardar. Verificá tu conexión o que el sitio esté en Netlify.');
   }finally{
     submitBtn.disabled = false;
-    submitBtn.textContent = 'Publicar propiedad';
+    submitBtn.textContent = editingId ? 'Guardar cambios' : 'Publicar propiedad';
   }
 });
 
@@ -1429,6 +1451,10 @@ propGrid.addEventListener('click', (e)=>{
   }
   const detailBtn = e.target.closest('[data-detail]');
   if(detailBtn){ openModal(detailBtn.dataset.detail); return; }
+  const calcBtn = e.target.closest('[data-calc]');
+  if(calcBtn){ calcProperty(calcBtn.dataset.calc); return; }
+  const editBtn = e.target.closest('[data-edit]');
+  if(editBtn){ editProperty(editBtn.dataset.edit); return; }
   const chatBtn = e.target.closest('[data-chat]');
   if(chatBtn){ askInChat(chatBtn.dataset.chat); return; }
   const delBtn = e.target.closest('[data-delete]');
@@ -1462,6 +1488,7 @@ function openModal(id){
     </ul>
     <div style="display:flex; gap:12px; flex-wrap:wrap;">
       <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, me interesa la propiedad: ' + p.title)}" target="_blank" rel="noopener" class="btn btn-primary">💬 Consultar por WhatsApp</a>
+      ${p.operation !== 'renta' && p.price > 0 ? '<button class="btn btn-gold" id="modalCalcBtn">🧮 Calcular cuota</button>' : ''}
       ${adminMode ? '' : '<button class="btn btn-gold" id="modalChatBtn">💬 Consultar en chat en vivo</button>'}
       <button class="btn btn-outline-dark" id="modalCloseBtn">Cerrar</button>
     </div>
@@ -1469,6 +1496,7 @@ function openModal(id){
   modalOverlay.classList.add('open');
   document.getElementById('modalClose').addEventListener('click', closeModal);
   document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+  document.getElementById('modalCalcBtn')?.addEventListener('click', ()=> calcProperty(p.id));
   document.getElementById('modalChatBtn')?.addEventListener('click', ()=> askInChat(p.id));
 }
 function closeModal(){ modalOverlay.classList.remove('open'); }
@@ -1610,6 +1638,22 @@ calcCta.addEventListener('click', (e)=>{
 });
 
 calculateLoan();
+
+/* lleva el precio de una publicación a la calculadora */
+function calcProperty(id){
+  const p = PROPERTIES.find(x=>String(x.id)===String(id));
+  if(!p) return;
+  modalOverlay.classList.remove('open');
+  document.body.style.overflow = '';
+  calcValue.step = 1;   // para no redondear el precio
+  calcValue.min = Math.min(300000, p.price);
+  calcValue.max = Math.max(15000000, p.price);
+  calcValue.value = p.price;
+  calcValue.dispatchEvent(new Event('input'));
+  document.getElementById('calculadora').scrollIntoView({ behavior:'smooth' });
+}
+/* al mover el control a mano vuelve a avanzar de 50 en 50 mil */
+['pointerdown','keydown'].forEach(type => calcValue.addEventListener(type, ()=>{ calcValue.step = 50000; }));
 
 /* ==================================================================
    TESTIMONIALS CAROUSEL

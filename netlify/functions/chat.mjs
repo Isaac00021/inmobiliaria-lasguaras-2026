@@ -1,5 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { askAssistant, aiAvailable, HANDOFF_MARK } from '../lib/assistant.mjs';
+import { avisarTelefono } from '../lib/aviso.mjs';
+import { fueraDeHorario } from '../lib/horario.mjs';
 
 // Chat en vivo entre visitantes y administrador, guardado en Netlify Blobs.
 //   c/<conversación>                 datos de la conversación (nombre, teléfono, último mensaje)
@@ -23,6 +25,11 @@ const json = (data, status = 200) =>
   });
 
 const clean = (value, max) => String(value || '').trim().slice(0, max);
+const NOTIFY_EVERY = 10 * 60_000; // no más de un aviso cada 10 minutos por conversación
+
+// La IA contesta en modo 'ai', y también fuera de horario si el asesor todavía no ha respondido
+const aiAnswers = (conv) =>
+  conv.mode === 'ai' || Boolean(conv.needsHuman && aiAvailable() && fueraDeHorario());
 
 export default async (req) => {
   // "strong": un mensaje recién enviado se ve de inmediato del otro lado.
@@ -83,7 +90,7 @@ export default async (req) => {
       const read = (await store.get(`r/${id}`, { type: 'json' })) || 0;
       if (conv.lastAt > read) await store.setJSON(`r/${id}`, conv.lastAt);
     }
-    return json({ messages: messages.filter(Boolean), mode: conv.mode || 'human' });
+    return json({ messages: messages.filter(Boolean), mode: aiAnswers(conv) ? 'ai' : 'human' });
   }
 
   if (req.method === 'POST') {
@@ -127,18 +134,20 @@ export default async (req) => {
       return message;
     };
     const toHuman = { mode: 'human', needsHuman: true };
+    const wasWaiting = Boolean(conv.needsHuman);
 
     // Cuando responde el administrador, la IA deja de contestar en esta conversación
     const message = await add(
       isAdmin ? 'admin' : 'client',
       text,
-      isAdmin ? { mode: 'human', needsHuman: false } : handoff ? toHuman : {}
+      isAdmin ? { mode: 'human', needsHuman: false, notifiedAt: 0 } : handoff ? toHuman : {}
     );
     let reply = null;
 
     if (handoff) {
-      reply = await add('ai', HANDOFF_TEXT);
-    } else if (!isAdmin && conv.mode === 'ai') {
+      const extra = aiAvailable() && fueraDeHorario() ? ' Mientras tanto, puedo seguir ayudándote.' : '';
+      reply = await add('ai', HANDOFF_TEXT + extra);
+    } else if (!isAdmin && aiAnswers(conv)) {
       const prefix = `m/${id}/`;
       const keys = (await keysOf(prefix)).sort();
       const history = (await Promise.all(keys.slice(-12).map((k) => store.get(k, { type: 'json' })))).filter(Boolean);
@@ -147,7 +156,9 @@ export default async (req) => {
 
       // Mientras la IA pensaba, el administrador pudo haber tomado la conversación
       conv = (await store.get(`c/${id}`, { type: 'json' })) || null;
-      if (conv && conv.mode === 'ai') {
+      // Ya avisado el asesor y sin más respuestas de IA disponibles: no repetir el aviso al cliente
+      const silent = conv?.needsHuman && answer === null;
+      if (conv && aiAnswers(conv) && !silent) {
         const failed = answer === false; // error de Gemini: la IA sigue activa
         const passes = !failed && (!answer || answer.includes(HANDOFF_MARK));
         const clear = answer ? answer.split(HANDOFF_MARK).join('').trim() : '';
@@ -157,7 +168,17 @@ export default async (req) => {
         });
       }
     }
-    return json({ conv: id, message, reply, mode: conv?.mode || 'human' }, 201);
+    // Aviso al teléfono cuando un cliente queda esperando a un asesor
+    if (!isAdmin && conv && conv.mode !== 'ai') {
+      const isNew = conv.needsHuman && !wasWaiting;
+      if (isNew || Date.now() - (conv.notifiedAt || 0) > NOTIFY_EVERY) {
+        if (await avisarTelefono(url.origin)) {
+          const fresh = await store.get(`c/${id}`, { type: 'json' });
+          if (fresh) await store.setJSON(`c/${id}`, { ...fresh, notifiedAt: Date.now() });
+        }
+      }
+    }
+    return json({ conv: id, message, reply, mode: conv && aiAnswers(conv) ? 'ai' : 'human' }, 201);
   }
 
   if (req.method === 'DELETE') {

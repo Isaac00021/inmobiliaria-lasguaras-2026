@@ -14,7 +14,7 @@ export default async (req) => {
   const cors = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, x-admin-password',
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   };
 
   if (req.method === 'OPTIONS') {
@@ -33,8 +33,8 @@ export default async (req) => {
     });
   }
 
-  // Crear una propiedad nueva: solo el administrador
-  if (req.method === 'POST') {
+  // Crear (POST) o editar (PUT) una propiedad: solo el administrador
+  if (req.method === 'POST' || req.method === 'PUT') {
     if (!isAdmin(req)) {
       return new Response(JSON.stringify({ error: 'No autorizado' }), {
         status: 401,
@@ -42,10 +42,18 @@ export default async (req) => {
       });
     }
     const body = await req.json();
-    const id =
-      (globalThis.crypto && globalThis.crypto.randomUUID)
-        ? globalThis.crypto.randomUUID()
-        : 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    let old = null;
+    if (req.method === 'PUT') {
+      const editId = new URL(req.url).searchParams.get('id');
+      old = editId ? await store.get(editId, { type: 'json' }) : null;
+      if (!old) {
+        return new Response(JSON.stringify({ error: 'La propiedad no existe' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json', ...cors },
+        });
+      }
+    }
+    const id = old?.id || (globalThis.crypto?.randomUUID?.() ?? 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2));
 
     const property = {
       id,
@@ -58,13 +66,14 @@ export default async (req) => {
       beds: Number(body.beds) || 0,
       baths: Number(body.baths) || 0,
       area: String(body.area || '').slice(0, 40),
-      photos: Array.isArray(body.photos) ? body.photos.slice(0, 6) : [],
-      createdAt: Date.now(),
+      // al editar, si no se suben fotos nuevas se conservan las anteriores
+      photos: Array.isArray(body.photos) && body.photos.length ? body.photos.slice(0, 6) : old?.photos || [],
+      createdAt: old?.createdAt || Date.now(),
     };
 
     await store.setJSON(id, property);
     return new Response(JSON.stringify(property), {
-      status: 201,
+      status: old ? 200 : 201,
       headers: { 'Content-Type': 'application/json', ...cors },
     });
   }
