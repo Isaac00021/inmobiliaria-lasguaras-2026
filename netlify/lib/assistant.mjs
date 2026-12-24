@@ -1,7 +1,7 @@
 // Asistente con IA del chat. Usa la API de Gemini (Google) con la clave propia guardada en la
 // variable de entorno MI_CLAVE_GEMINI de Netlify. La clave nunca se escribe en el código.
 import { getStore } from '@netlify/blobs';
-import { CIFRAS, calcularCuota, compararPlanes, gastosCierre, capacidadCompra, planAhorro, buscarPropiedades } from './finanzas.mjs';
+import { CIFRAS, calcularCuota, compararPlanes, gastosCierre, capacidadCompra, planAhorro, buscarPropiedades } from '../../public/finanzas.js';
 
 const MODEL = 'gemini-3.5-flash-lite';
 const DAILY_LIMIT = 200;              // respuestas de IA por día en todo el sitio
@@ -79,7 +79,8 @@ function propertyList(properties) {
 
 export const aiAvailable = () => Boolean(process.env.MI_CLAVE_GEMINI);
 
-// history: mensajes guardados del chat, del más viejo al más nuevo. Devuelve el texto o null.
+// history: mensajes guardados del chat, del más viejo al más nuevo.
+// Devuelve el texto; null si no hay IA (sin clave o límite diario); false si Gemini falló.
 export async function askAssistant(history) {
   if (!aiAvailable()) return null;
   try {
@@ -102,6 +103,8 @@ export async function askAssistant(history) {
     const system = { parts: [{ text: `${INSTRUCTIONS}\n\nPropiedades publicadas:\n${propertyList(properties)}` }] };
     const signal = AbortSignal.timeout(25000); // tiempo total, incluidas las herramientas
 
+    let calculated = false; // si ya hizo un cálculo, esa respuesta no pasa al asesor
+
     // Si Gemini pide un cálculo, lo hacemos aquí y le devolvemos el resultado
     for (let round = 0; round < 4; round++) {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
@@ -120,7 +123,12 @@ export async function askAssistant(history) {
       const content = data.candidates?.[0]?.content;
       const parts = content?.parts || [];
       const calls = parts.filter((p) => p.functionCall);
-      if (!calls.length) return parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim() || null;
+      if (!calls.length) {
+        let text = parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
+        if (calculated) text = text.split(HANDOFF_MARK).join('').trim();
+        return text || false;
+      }
+      if (calls.some((p) => p.functionCall.name !== 'buscar_propiedades')) calculated = true;
 
       // se devuelve el turno del modelo tal cual: incluye la firma (thoughtSignature) que Gemini exige
       contents.push(content);
@@ -131,9 +139,9 @@ export async function askAssistant(history) {
         })),
       });
     }
-    return null;
+    return false;
   } catch (err) {
     console.error(err);
-    return null;
+    return false;
   }
 }

@@ -13,6 +13,7 @@ const MAX_TEXT = 1000;
 const MAX_MESSAGES = 500;
 const MAX_AI_REPLIES = 20; // por conversación; después pasa a un asesor
 const HANDOFF_TEXT = 'Listo, ya avisé a nuestro equipo. Un asesor te responde por aquí en horario de atención (lunes a sábado, 8:00 am a 6:00 pm).';
+const FAIL_TEXT = 'Perdoná, no pude responder en este momento. Intentá de nuevo en un minuto o tocá "Hablar con un asesor".';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const json = (data, status = 200) =>
@@ -147,9 +148,10 @@ export default async (req) => {
       // Mientras la IA pensaba, el administrador pudo haber tomado la conversación
       conv = (await store.get(`c/${id}`, { type: 'json' })) || null;
       if (conv && conv.mode === 'ai') {
-        const passes = !answer || answer.includes(HANDOFF_MARK);
+        const failed = answer === false; // error de Gemini: la IA sigue activa
+        const passes = !failed && (!answer || answer.includes(HANDOFF_MARK));
         const clear = answer ? answer.split(HANDOFF_MARK).join('').trim() : '';
-        reply = await add('ai', clear || HANDOFF_TEXT, {
+        reply = await add('ai', failed ? FAIL_TEXT : clear || HANDOFF_TEXT, {
           aiReplies: (conv.aiReplies || 0) + 1,
           ...(passes ? toHuman : {}),
         });

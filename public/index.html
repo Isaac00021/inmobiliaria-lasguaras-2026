@@ -306,6 +306,16 @@
   .calc-breakdown span{ display:block; font-size:12px; color:rgba(255,255,255,0.65); font-weight:600; margin-bottom:4px; }
   .calc-breakdown b{ font-family:var(--ff-display); font-size:16px; }
 
+  .calc-plans{ display:flex; flex-wrap:wrap; gap:8px; }
+  .calc-plans button{ border:1.5px solid var(--line); background:var(--cream); color:var(--blue-deep); border-radius:99px; padding:8px 14px; font-weight:800; font-size:13px; cursor:pointer; }
+  .calc-plans button[aria-pressed="true"]{ background:var(--blue-deep); border-color:var(--blue-deep); color:var(--white); }
+  .calc-costs{ width:100%; text-align:left; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.07); border-radius:12px; padding:14px; margin-bottom:24px; }
+  .calc-costs[hidden]{ display:none; }
+  .calc-costs-title{ font-family:var(--ff-display); font-weight:700; margin-bottom:8px; }
+  .calc-costs dl{ display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-size:13px; }
+  .calc-costs dd{ margin:0; text-align:right; font-weight:700; }
+  .calc-costs-note{ font-size:11.5px; color:rgba(255,255,255,0.65); margin-top:8px; }
+
   /* ============ TESTIMONIALS ============ */
   .testi-wrap{ position:relative; max-width:760px; margin:0 auto; }
   .testi-card{
@@ -674,6 +684,12 @@
     <div class="calc-panel" data-aos>
       <div class="calc-inputs">
         <div class="calc-field">
+          <div class="calc-field-head"><label>Plan de financiamiento</label></div>
+          <div class="calc-plans" id="calcPlans"></div>
+          <p class="calc-hint" id="calcPlanNote" aria-live="polite"></p>
+        </div>
+
+        <div class="calc-field">
           <div class="calc-field-head">
             <label for="calcValue">Valor de la propiedad</label>
             <span class="calc-value-badge" id="calcValueOut">L. 3,000,000</span>
@@ -735,6 +751,16 @@
             <span>Total a pagar</span>
             <b id="calcTotal">L. 0</b>
           </div>
+        </div>
+        <div class="calc-costs" id="calcCosts" hidden>
+          <p class="calc-costs-title">Gastos de cierre estimados</p>
+          <dl>
+            <dt>Impuesto de tradición</dt><dd id="costTax"></dd>
+            <dt>Registro (aprox.)</dt><dd id="costRegistry"></dd>
+            <dt>Notario</dt><dd id="costNotary"></dd>
+            <dt>Total de gastos</dt><dd id="costTotal"></dd>
+          </dl>
+          <p class="calc-costs-note" id="costNote"></p>
         </div>
         <a href="#contacto" class="btn btn-gold btn-block" id="calcCta">📋 Solicitar precalificación</a>
       </div>
@@ -1873,6 +1899,62 @@ observeReveal();
 maybeStartCounters();
 </script>
 <script src="chat.js"></script>
+<!-- planes y gastos de la calculadora: mismas cifras que el chat (finanzas.js) -->
+<script type="module">
+  import { CIFRAS, gastosCierre } from './finanzas.js';
+
+  const byId = (id) => document.getElementById(id);
+  const value = byId('calcValue'), down = byId('calcDown'), rate = byId('calcRate'), years = byId('calcYears');
+  const note = byId('calcPlanNote'), cta = byId('calcCta');
+  let selected = 'banco';
+
+  const buttons = Object.entries(CIFRAS.planes).map(([key, plan]) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: plan.nombre });
+    button.dataset.plan = key;
+    button.addEventListener('click', () => choose(key));
+    return button;
+  });
+  byId('calcPlans').append(...buttons);
+
+  function refresh() {
+    const plan = CIFRAS.planes[selected];
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plan === selected)));
+    const warnings = [];
+    if (!plan) warnings.push('Valores personalizados.');
+    else {
+      if (plan.maximo && Number(value.value) > plan.maximo) warnings.push(`El tope de referencia de este plan es L. ${plan.maximo.toLocaleString('en-US')}: puede que no aplique.`);
+      if (Number(down.value) < plan.primaMinima) warnings.push(`La prima usual mínima es ${plan.primaMinima}%.`);
+    }
+    note.textContent = warnings.join(' ');
+
+    const costs = gastosCierre({ valor: value.value });
+    byId('costTax').textContent = costs.impuesto_de_tradicion;
+    byId('costRegistry').textContent = costs.registro_aproximado;
+    byId('costNotary').textContent = costs.notario;
+    byId('costTotal').textContent = costs.total_gastos;
+    byId('costNote').textContent = `${costs.nota} Cifras de ${CIFRAS.actualizado}. La cuota no incluye seguros.`;
+    byId('calcCosts').hidden = false;
+
+    // el mensaje de WhatsApp (lo arma la calculadora) lleva además el plan y los gastos
+    const base = decodeURIComponent(cta.getAttribute('data-wa') || '').split('\nPlan:')[0];
+    cta.setAttribute('data-wa', encodeURIComponent(`${base}\nPlan: ${plan ? plan.nombre : 'personalizado'}\nGastos de cierre estimados: ${costs.total_gastos}`));
+  }
+
+  function choose(key) {
+    const plan = CIFRAS.planes[key];
+    selected = key;
+    down.value = plan.primaMinima;
+    rate.value = plan.tasa;
+    years.value = plan.plazo;
+    value.dispatchEvent(new Event('input')); // recalcula la cuota y refresca
+  }
+
+  // si cambia la tasa o el plazo a mano, deja de ser el plan elegido
+  [rate, years].forEach((input) => input.addEventListener('input', () => { selected = null; refresh(); }));
+  [value, down].forEach((input) => input.addEventListener('input', refresh));
+
+  choose('banco');
+</script>
 <script>
 /* El botón "Descargar app" solo se muestra en el navegador de un Android (no dentro de la app ni en iPhone) */
 if(/Android/i.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent)){
