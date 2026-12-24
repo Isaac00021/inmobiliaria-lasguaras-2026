@@ -1,7 +1,7 @@
 // Inicio de sesión del administrador y registro de dispositivos.
 // La contraseña vive en la variable de entorno ADMIN_PASSWORD de Netlify, nunca en el código.
 import { randomBytes, randomInt } from 'node:crypto';
-import { adminStore, hash, codeTopic, passwordOk, deviceOk, esAdmin } from '../lib/admin.mjs';
+import { adminStore, hash, codeTopic, mailConfig, codesEnabled, passwordOk, deviceOk, esAdmin } from '../lib/admin.mjs';
 
 const CODE_MINUTES = 10;
 const MAX_TRIES = 5;       // intentos por código
@@ -18,6 +18,34 @@ const json = (data, status = 200) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors },
   });
 
+async function post(url, headers, body) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(4000),
+  }).catch((err) => console.error(err));
+  if (res && !res.ok) console.error(`${url} ${res.status}`, await res.text().catch(() => ''));
+  return Boolean(res?.ok);
+}
+
+async function sendByMail(text) {
+  const mail = mailConfig();
+  if (!mail) return false;
+  return post('https://api.resend.com/emails', { authorization: `Bearer ${mail.key}` }, {
+    from: 'Las Guaras <onboarding@resend.dev>',
+    to: [mail.to],
+    subject: 'Las Guaras: código de acceso',
+    text,
+  });
+}
+
+// alternativa opcional, solo si existe NTFY_TEMA_ADMIN
+async function sendByNtfy(text) {
+  if (!codeTopic()) return false;
+  return post('https://ntfy.sh/', {}, { topic: codeTopic(), title: 'Las Guaras: código de acceso', message: text, priority: 5 });
+}
+
 async function sendCode(store) {
   const pending = await store.get('code', { type: 'json' });
   if (pending && Date.now() - pending.sentAt < 60_000) return null; // ya se envió hace poco
@@ -27,18 +55,9 @@ async function sendCode(store) {
   if (used >= CODES_PER_DAY) return 'Demasiados códigos hoy. Probá mañana.';
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  const res = await fetch('https://ntfy.sh/', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      topic: codeTopic(),
-      title: 'Las Guaras: código de acceso',
-      message: `${code} (vence en ${CODE_MINUTES} minutos). Si no fuiste vos, cambiá la contraseña.`,
-      priority: 5,
-    }),
-    signal: AbortSignal.timeout(5000),
-  }).catch(() => null);
-  if (!res?.ok) return 'No se pudo enviar el código. Intentá de nuevo.';
+  const text = `${code} (vence en ${CODE_MINUTES} minutos). Si no fuiste vos, cambiá la contraseña.`;
+  const sent = (await sendByMail(text)) || (await sendByNtfy(text));
+  if (!sent) return 'No se pudo enviar el código. Intentá de nuevo.';
 
   await store.setJSON(day, used + 1);
   await store.setJSON('code', { hash: hash(code), sentAt: Date.now(), tries: 0 });
@@ -51,7 +70,7 @@ export default async (req) => {
 
   // Lista y borrado de dispositivos: solo un administrador ya registrado
   if (req.method === 'GET' || req.method === 'DELETE') {
-    if (!codeTopic() || !(await esAdmin(req))) return json({ error: 'No autorizado' }, 401);
+    if (!codesEnabled() || !(await esAdmin(req))) return json({ error: 'No autorizado' }, 401);
     if (req.method === 'DELETE') {
       const id = new URL(req.url).searchParams.get('id') || '';
       if (!/^[0-9a-f]{64}$/.test(id)) return json({ error: 'Dispositivo no válido' }, 400);

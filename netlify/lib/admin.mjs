@@ -1,12 +1,18 @@
 // Dispositivos registrados del administrador.
-// Se activa al crear en Netlify la variable NTFY_TEMA_ADMIN (un tema de ntfy secreto, distinto al de clientes).
-// Sin esa variable, todo funciona como antes (solo contraseña).
+// El código de acceso llega por correo: se activa al crear en Netlify RESEND_API_KEY y CORREO_ADMIN.
+// Sin esas variables (ni NTFY_TEMA_ADMIN como alternativa), se entra solo con contraseña.
 import { createHash } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
 export const adminStore = () => getStore({ name: 'admin', consistency: 'strong' });
 export const hash = (v) => createHash('sha256').update(String(v)).digest('hex');
 export const codeTopic = () => (process.env.NTFY_TEMA_ADMIN || '').trim();
+export const mailConfig = () => {
+  const key = (process.env.RESEND_API_KEY || '').trim();
+  const to = (process.env.CORREO_ADMIN || '').trim();
+  return key && to ? { key, to } : null;
+};
+export const codesEnabled = () => Boolean(mailConfig() || codeTopic());
 
 export const passwordOk = (password) => {
   const real = process.env.ADMIN_PASSWORD || '';
@@ -14,7 +20,7 @@ export const passwordOk = (password) => {
 };
 
 export async function deviceOk(req) {
-  if (!codeTopic()) return true;
+  if (!codesEnabled()) return true;
   const token = req.headers.get('x-device-token');
   return Boolean(token && (await adminStore().get(`device/${hash(token)}`, { type: 'json' })));
 }
