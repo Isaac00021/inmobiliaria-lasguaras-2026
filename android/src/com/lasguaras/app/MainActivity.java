@@ -133,6 +133,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void guardarSesion(String clave, String dispositivo) {
             Sesion.guardar(MainActivity.this, clave, dispositivo);
+            Cliente.olvidar(MainActivity.this);
             try {
                 Avisos.programar(MainActivity.this);
             } catch (RuntimeException e) {
@@ -144,6 +145,25 @@ public class MainActivity extends Activity {
                     Escucha.iniciar(MainActivity.this);
                     pedirSinAhorroDeBateria();
                     Avisos.sincronizar(MainActivity.this);
+                }
+            });
+        }
+
+        /** El cliente escribió o pidió visita: se le avisa cuando le respondan. */
+        @JavascriptInterface
+        public void seguirConversacion(String id, String desde) {
+            if (Sesion.clave(MainActivity.this).length() > 0) return;
+            Cliente.seguir(MainActivity.this, id, desde);
+            if (!Cliente.activo(MainActivity.this)) return;
+            try {
+                Avisos.programar(MainActivity.this);
+            } catch (RuntimeException e) {
+                Log.w("LasGuaras", "No se pudo programar la revisión de avisos", e);
+            }
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    pedirPermisoDeAvisos();
+                    Escucha.iniciar(MainActivity.this);
                 }
             });
         }

@@ -8,12 +8,13 @@ import android.content.Intent;
 public class AlEncender extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
-        if (Sesion.clave(c).length() == 0) return;
+        boolean admin = Sesion.clave(c).length() > 0;
+        if (!admin && !Cliente.activo(c)) return;
         try {
             Avisos.programar(c);
         } catch (RuntimeException e) {
             // sin la revisión periódica, la escucha al instante sigue funcionando
         }
-        Escucha.iniciar(c);
+        if (admin || Cliente.enVivo(c)) Escucha.iniciar(c);
     }
 }

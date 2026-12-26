@@ -1,7 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { esAdmin } from '../lib/admin.mjs';
 import { askAssistant, aiAvailable, HANDOFF_MARK } from '../lib/assistant.mjs';
-import { avisarTelefono, avisarAgenda, temaAvisos, temaAgenda } from '../lib/aviso.mjs';
+import { avisarTelefono, avisarAgenda, temaAvisos, temaAgenda, avisarCliente, temaCliente } from '../lib/aviso.mjs';
 import { fueraDeHorario } from '../lib/horario.mjs';
 
 // Chat en vivo entre visitantes y administrador, guardado en Netlify Blobs.
@@ -48,6 +48,14 @@ export default async (req) => {
     if (url.searchParams.has('canal')) {
       if (!isAdmin) return json({ error: 'No autorizado' }, 401);
       return json({ canal: temaAvisos(), agenda: temaAgenda() });
+    }
+
+    // Novedades para la app del cliente (solo quien tiene el id de su conversación)
+    if (url.searchParams.has('aviso')) {
+      const id = url.searchParams.get('aviso');
+      const conv = ID_RE.test(id) ? await store.get(`c/${id}`, { type: 'json' }) : null;
+      if (!conv) return json({ error: 'La conversación no existe' }, 404);
+      return json({ canal: temaCliente(id), respuesta: conv.lastAdminAt || 0, visita: conv.visit || null, visitaAt: conv.visitaAt || 0 });
     }
 
     // Bandeja de entrada del administrador
@@ -121,8 +129,9 @@ export default async (req) => {
       if (owner && owner !== id) return json({ error: 'Esa hora ya está ocupada' }, 409);
       await free(conv);
       if (confirmada) await store.setJSON(`v/${date}/${time}`, id);
-      await store.setJSON(`c/${id}`, { ...conv, visit: { date, time, confirmada: Boolean(confirmada) }, estado: confirmada ? 'visita' : 'contactado', needsHuman: false });
+      await store.setJSON(`c/${id}`, { ...conv, visit: { date, time, confirmada: Boolean(confirmada) }, estado: confirmada ? 'visita' : 'contactado', needsHuman: false, visitaAt: Date.now() });
       await avisarAgenda();
+      if (conv.app) await avisarCliente(id);
       return json({ ok: true });
     }
 
@@ -174,10 +183,12 @@ export default async (req) => {
         lastText: value.slice(0, 80),
         lastFrom: from,
         ...(from === 'client' ? { lastClientAt: at } : {}),
+        ...(from === 'admin' ? { lastAdminAt: at } : {}),
       };
       await store.setJSON(`c/${id}`, conv);
       return message;
     };
+    if (!isAdmin && body.app === true) conv.app = true; // usa la app: se le puede avisar
     const toHuman = { mode: 'human', needsHuman: true };
     const wasWaiting = Boolean(conv.needsHuman);
 
@@ -188,6 +199,7 @@ export default async (req) => {
       isAdmin ? { mode: 'human', needsHuman: false, notifiedAt: 0, ...(!conv.estado || conv.estado === 'nuevo' ? { estado: 'contactado' } : {}) } : handoff ? toHuman : {}
     );
     let reply = null;
+    if (isAdmin && conv.app) await avisarCliente(id);
 
     // Aviso al teléfono cuando un cliente queda esperando a un asesor
     const avisarSiEspera = async () => {

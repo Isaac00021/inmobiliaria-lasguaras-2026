@@ -89,7 +89,11 @@ public class Avisos extends JobService {
 
     private static void revisar(Context c) throws Exception {
         String clave = Sesion.clave(c);
-        if (clave.length() == 0) return;
+        if (clave.length() == 0) { // es un cliente
+            if (Cliente.enVivo(c)) Escucha.iniciar(c);
+            Cliente.revisar(c);
+            return;
+        }
         Escucha.iniciar(c); // por si el teléfono había cerrado la escucha
 
         HttpURLConnection http = (HttpURLConnection) new URL(CHAT).openConnection();

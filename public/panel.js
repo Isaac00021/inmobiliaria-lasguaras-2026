@@ -1,0 +1,95 @@
+/* Panel del administrador: lo pendiente primero y después cómo va el negocio */
+(function(){
+  const bar = document.getElementById('adminBar');
+  if(!bar) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn btn-outline-dark btn-sm';
+  button.style.margin = '8px';
+  button.textContent = '📊 Panel';
+  bar.append(button);
+
+  const view = document.createElement('div');
+  view.className = 'panel-admin';
+  view.hidden = true;
+  view.setAttribute('role', 'dialog');
+  view.setAttribute('aria-label', 'Panel del administrador');
+  document.body.append(view);
+
+  const api = async (query, options = {}, path = '/chat') => {
+    const r = await fetch(API_BASE + path + query, { ...options, cache:'no-store',
+      headers:{ 'Content-Type':'application/json', 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() } });
+    const data = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error(data.error || 'Error de conexión');
+    return data;
+  };
+  const day = d => d.toLocaleDateString('en-CA', { timeZone:'America/Tegucigalpa' });
+  const short = date => date.split('-').reverse().slice(0, 2).join('/');
+  const whatsapp = c => {
+    let n = String(c.phone || '').replace(/\D/g, '');
+    if(n.length === 8) n = '504' + n;
+    return n.length < 8 ? '' : `<a class="btn btn-gold btn-sm" target="_blank" rel="noopener" href="https://wa.me/${n}?text=${encodeURIComponent(`Hola ${c.name}, le saluda Inmobiliaria Las Guaras. `)}">WhatsApp</a>`;
+  };
+  const tile = (n, label, alert) => `<div class="pa-tile${alert && n ? ' alert' : ''}"><b>${n}</b><span>${label}</span></div>`;
+  const bars = rows => {
+    const max = Math.max(1, ...rows.map(r => r[1]));
+    return rows.map(([label, n]) => `<div class="pa-bar"><span>${esc(label)}</span><i><u style="width:${n / max * 100}%"></u></i><b>${n}</b></div>`).join('');
+  };
+  const empty = text => `<p class="pa-empty">${text}</p>`;
+
+  function draw(chats, views){
+    const now = new Date(), today = day(now), inWeek = day(new Date(+now + 7 * 864e5));
+    const open = chats.filter(c => c.estado !== 'cerrado');
+    const waiting = open.filter(c => c.needsHuman).sort((a, b) => a.lastClientAt - b.lastClientAt);
+    const pending = open.filter(c => c.visit && !c.visit.confirmada && c.visit.date >= today);
+    const next = open.filter(c => c.visit?.confirmada && c.visit.date >= today)
+      .sort((a, b) => (a.visit.date + a.visit.time).localeCompare(b.visit.date + b.visit.time));
+    const days = Array.from({ length:14 }, (_, i) => day(new Date(+now - (13 - i) * 864e5)));
+    const perDay = days.map(d => chats.filter(c => day(new Date(c.createdAt)) === d).length);
+    const max = Math.max(1, ...perDay);
+    const week = perDay.slice(7).reduce((a, b) => a + b, 0);
+    const visits = [...pending, ...next];
+    const status = s => PROPERTIES.filter(p => (['reservada','vendida'].includes(p.status) ? p.status : 'disponible') === s).length;
+    const top = PROPERTIES.map(p => [p.title, Number(views[p.id]) || 0]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+    view.querySelector('.pa-body').innerHTML = `
+      <div class="pa-tiles">
+        ${tile(waiting.length, 'Sin responder', true)}
+        ${tile(pending.length, 'Visitas por confirmar', true)}
+        ${tile(next.filter(c => c.visit.date <= inWeek).length, 'Visitas en 7 días')}
+        ${tile(week, 'Contactos nuevos en 7 días')}
+      </div>
+      <section><h4>Esperan tu respuesta</h4>${waiting.length ? waiting.map(c => `<div class="pa-row"><span><b>${esc(c.name)}</b><small>${esc(c.lastText)}</small></span>${whatsapp(c)}</div>`).join('') : empty('Estás al día.')}</section>
+      <section><h4>Visitas</h4>${visits.length ? visits.map((c, i) => `<div class="pa-row"><span><b>${short(c.visit.date)} ${esc(c.visit.time)} · ${esc(c.name)}</b><small>${c.visit.confirmada ? '✅ Confirmada' : '⏳ Sin confirmar'}</small></span><button type="button" class="btn btn-outline-dark btn-sm" data-visit="${i}">Responder</button>${whatsapp(c)}</div>`).join('') : empty('No hay visitas próximas.')}</section>
+      <section><h4>Contactos nuevos por día</h4>
+        <div class="pa-chart">${perDay.map((n, i) => `<button type="button" title="${short(days[i])}: ${n}" aria-label="${short(days[i])}: ${n}" data-day="${short(days[i])}: ${n} ${n === 1 ? 'contacto' : 'contactos'}"><em>${n || ''}</em><i style="height:${n / max * 100}px"></i></button>`).join('')}</div>
+        <div class="pa-axis"><span>${short(days[0])}</span><span>Hoy</span></div>
+        <p class="pa-empty pa-picked">Tocá una barra para ver el día.</p></section>
+      <section><h4>Seguimiento de clientes</h4>${bars([['Nuevo','nuevo'],['Contactado','contactado'],['En visita','visita'],['Cerrado','cerrado']].map(([label, key]) => [label, chats.filter(c => (c.estado || 'nuevo') === key).length]))}</section>
+      <section><h4>Propiedades</h4>
+        <div class="pa-tiles">${tile(status('disponible'), 'Disponibles')}${tile(status('reservada'), 'Reservadas')}${tile(status('vendida'), 'Vendidas o rentadas')}</div>
+        <h5>Las más vistas</h5>${top.length ? bars(top) : empty('Todavía no hay propiedades.')}</section>`;
+
+    view.querySelectorAll('[data-visit]').forEach(b => b.onclick = () =>
+      document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c: visits[b.dataset.visit], api } })));
+    view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => view.querySelector('.pa-picked').textContent = b.dataset.day);
+  }
+
+  async function load(){
+    try{
+      const [chats, views] = await Promise.all([api('?list=1'), api('', {}, '/views')]);
+      draw(chats, views);
+    }catch(e){
+      view.querySelector('.pa-body').innerHTML = empty('No se pudo cargar. Tocá "Actualizar".');
+    }
+  }
+  button.onclick = () => {
+    view.innerHTML = `<header><h3>Panel</h3><button type="button" data-reload>Actualizar</button><button type="button" data-close aria-label="Cerrar">✕</button></header><div class="pa-body">${empty('Cargando...')}</div>`;
+    view.querySelector('[data-reload]').onclick = load;
+    view.querySelector('[data-close]').onclick = () => view.hidden = true;
+    view.hidden = false;
+    load();
+  };
+  // si se cierra la sesión, el panel se cierra
+  document.addEventListener('admin-mode', e => { if(!e.detail){ view.hidden = true; view.innerHTML = ''; } });
+})();

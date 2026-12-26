@@ -19,13 +19,15 @@ import java.net.URL;
 
 /**
  * Avisos al instante: mantiene una conexión abierta con el canal de ntfy al que ya publica la web.
- * No hace falta instalar la app de ntfy. Solo funciona con la sesión de administrador iniciada.
+ * No hace falta instalar la app de ntfy. Sirve al administrador y, por unas horas, al cliente que espera respuesta.
  */
 public class Escucha extends Service {
     private static final int FIJA = 2;
     private static final String API = "https://inmobiliarialasguaras.netlify.app/api/chat?canal=1";
 
     private volatile boolean activo;
+    private volatile boolean reconectar;
+    private volatile boolean comoAdmin;
     private volatile HttpURLConnection conexion;
     private Thread hilo;
 
@@ -53,14 +55,19 @@ public class Escucha extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        boolean admin = esAdmin();
         try {
             // Android exige una notificación fija mientras la conexión esté abierta
             startForeground(FIJA, Avisos.base(this, "escucha", "Conexión para avisos", 2)
                 .setSmallIcon(Avisos.icono(this, "ic_aviso"))
-                .setContentTitle("Las Guaras está esperando mensajes")
+                .setContentTitle(admin ? "Las Guaras está esperando mensajes" : "Esperando la respuesta de Las Guaras")
                 .setOngoing(true)
                 .build());
         } catch (Exception e) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (!admin && !Cliente.enVivo(this)) {
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -70,55 +77,82 @@ public class Escucha extends Service {
                 @Override public void run() { escuchar(); }
             });
             hilo.start();
+        } else if (!admin || !comoAdmin) {
+            // cambió a quién o qué se escucha: se vuelve a conectar
+            reconectar = true;
+            hilo.interrupt();
+            cortar();
         }
         return START_STICKY;
+    }
+
+    private boolean esAdmin() {
+        return Sesion.clave(this).length() > 0;
+    }
+
+    // cerrar la conexión usa la red, así que no puede hacerse en el hilo principal
+    private void cortar() {
+        final HttpURLConnection abierta = conexion;
+        if (abierta != null) new Thread(new Runnable() {
+            @Override public void run() { abierta.disconnect(); }
+        }).start();
     }
 
     @Override
     public void onDestroy() {
         activo = false;
         if (hilo != null) hilo.interrupt();
-        final HttpURLConnection abierta = conexion;
-        // cerrar la conexión usa la red, así que no puede hacerse en el hilo principal
-        if (abierta != null) new Thread(new Runnable() {
-            @Override public void run() { abierta.disconnect(); }
-        }).start();
+        cortar();
         super.onDestroy();
     }
 
     private void escuchar() {
-        String canal = null;
-        String agenda = "";
         long espera = 5000;
         while (activo) {
+            reconectar = false;
+            Thread.interrupted();
             try {
-                if (canal == null) {
+                boolean admin = esAdmin();
+                comoAdmin = admin;
+                String temas;
+                String agenda = "";
+                if (admin) {
                     JSONObject canales = pedirCanal();
                     if (canales == null || canales.getString("canal").length() == 0) { // sin sesión o sin NTFY_TEMA
                         stopSelf();
                         return;
                     }
-                    canal = canales.getString("canal");
                     agenda = canales.optString("agenda");
+                    // "since" recupera lo que llegó mientras no había conexión
+                    String desde = Sesion.prefs(this).getString("ultimoId", "");
+                    temas = Uri.encode(canales.getString("canal"))
+                        + (agenda.length() > 0 ? "," + Uri.encode(agenda) : "") + "/json"
+                        + (desde.length() > 0 ? "?since=" + Uri.encode(desde) : "");
+                } else {
+                    String canales = Cliente.enVivo(this) ? Cliente.revisar(this) : "";
+                    if (canales.length() == 0) {
+                        stopSelf();
+                        return;
+                    }
+                    temas = canales + "/json";
                 }
-                // "since" recupera lo que llegó mientras no había conexión
-                String desde = Sesion.prefs(this).getString("ultimoId", "");
-                String url = "https://ntfy.sh/" + Uri.encode(canal)
-                    + (agenda.length() > 0 ? "," + Uri.encode(agenda) : "") + "/json"
-                    + (desde.length() > 0 ? "?since=" + Uri.encode(desde) : "");
-                HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+                HttpURLConnection http = (HttpURLConnection) new URL("https://ntfy.sh/" + temas).openConnection();
                 conexion = http;
                 http.setConnectTimeout(15000);
                 http.setReadTimeout(120000); // ntfy manda una señal cada 45 s aprox.
                 try {
                     if (http.getResponseCode() != 200) throw new Exception("ntfy " + http.getResponseCode());
                     BufferedReader lector = new BufferedReader(new InputStreamReader(http.getInputStream(), "UTF-8"));
+                    if (admin) Avisos.sincronizar(this); // al conectar: pone al día las visitas
+                    else Cliente.revisar(this); // por si respondieron mientras se conectaba
                     String linea;
-                    Avisos.sincronizar(this); // al conectar: pone al día las visitas
-                    while (activo && (linea = lector.readLine()) != null) {
+                    while (activo && !reconectar && (linea = lector.readLine()) != null) {
                         espera = 5000;
+                        if (admin != esAdmin() || (!admin && !Cliente.enVivo(this))) break;
                         JSONObject evento = new JSONObject(linea);
-                        if ("message".equals(evento.optString("event"))) recibir(evento, agenda);
+                        if (!"message".equals(evento.optString("event"))) continue;
+                        if (admin) recibir(evento, agenda);
+                        else Cliente.revisar(this);
                     }
                 } finally {
                     http.disconnect();
@@ -126,10 +160,11 @@ public class Escucha extends Service {
             } catch (Exception e) {
                 // sin internet o conexión cortada: se vuelve a intentar
             }
+            if (reconectar) continue;
             try {
                 Thread.sleep(espera);
             } catch (InterruptedException e) {
-                return;
+                continue; // detenido (sale del ciclo) o hay que reconectar ya
             }
             espera = Math.min(espera * 2, 60000L);
         }

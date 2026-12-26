@@ -46,6 +46,17 @@
   function when(ms){
     return new Date(ms).toLocaleString('es-HN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
   }
+  /* en la app de Android: avisar al cliente cuando le respondan */
+  const inApp = () => Boolean(window.LasGuarasApp?.seguirConversacion);
+  const follow = (id, at) => { if(!isAdmin) window.LasGuarasApp?.seguirConversacion?.(String(id), String(at)); };
+
+  function waLink(label){
+    let digits = String(convPhone || '').replace(/\D/g, '');
+    if(digits.length === 8) digits = '504' + digits;   // número de Honduras sin código
+    const hello = encodeURIComponent(`Hola ${convName}, le saluda Inmobiliaria Las Guaras. `);
+    return el('a', { className:'chat-backup chat-wa', textContent:label, href:`https://wa.me/${digits}?text=${hello}`, target:'_blank', rel:'noopener' });
+  }
+
   async function api(query, options = {}){
     const headers = { 'Content-Type':'application/json' };
     if(isAdmin) Object.assign(headers, { 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() });
@@ -154,7 +165,10 @@
     if(isAdmin){
       title.textContent = convId ? convName : 'Conversaciones';
       subtitle.textContent = convId ? (convPhone || 'Sin teléfono') : 'Mensajes de tus clientes';
-      if(convId) foot.append(convForm ? formActions() : composer());
+      if(convId){
+        if(!convForm && String(convPhone || '').replace(/\D/g, '').length >= 8) foot.append(waLink('💬 Escribirle por WhatsApp'));
+        foot.append(convForm ? formActions() : composer());
+      }
       else body.append(el('p', { className:'chat-note', textContent:'Cargando...' }));
     } else {
       convId = saved.conv || null;
@@ -202,7 +216,8 @@
       button.disabled = true;
       button.textContent = 'Enviando...';
       try{
-        const data = await api('', { method:'POST', body: JSON.stringify({ name:name.value, phone:phone.value, text:text.value }) });
+        const data = await api('', { method:'POST', body: JSON.stringify({ name:name.value, phone:phone.value, text:text.value, app:inApp() }) });
+        follow(data.conv, data.message.at);
         save({ conv:data.conv, name:name.value.trim(), seen:data.message.at });
         mode = data.mode;
         render();
@@ -218,13 +233,11 @@
   }
 
   function formActions(){
-    let digits = String(convPhone || '').replace(/\D/g, '');
-    if(digits.length === 8) digits = '504' + digits;   // número de Honduras sin código
-    const link = (label, href) => el('a', { className:'chat-backup', textContent:label, href, target:'_blank', rel:'noopener' });
     const box = el('div', { className:'chat-form start' },
       el('p', { className:'chat-note', textContent:'Llegó por el formulario: esta persona no ve el chat. Contestale así:' }),
-      link('💬 WhatsApp', 'https://wa.me/' + digits));
-    if(convEmail) box.append(link('✉️ Correo', 'mailto:' + encodeURIComponent(convEmail).replace('%40', '@')));
+      waLink('💬 WhatsApp'));
+    if(convEmail) box.append(el('a', { className:'chat-backup', textContent:'✉️ Correo', target:'_blank', rel:'noopener',
+      href:'mailto:' + encodeURIComponent(convEmail).replace('%40', '@') }));
     return box;
   }
 
@@ -244,7 +257,8 @@
       const typing = el('p', { className:'chat-note', textContent:'El asistente está escribiendo...' });
       if(!isAdmin && mode === 'ai'){ body.append(typing); body.scrollTop = body.scrollHeight; }
       try{
-        const data = await api('', { method:'POST', body: JSON.stringify({ conv:convId, text:value }) });
+        const data = await api('', { method:'POST', body: JSON.stringify({ conv:convId, text:value, app:inApp() }) });
+        follow(data.conv, data.message.at);
         typing.remove();
         if(current !== view) return;
         text.value = '';
@@ -417,7 +431,8 @@
     const current = view;
     humanBtn.disabled = true;
     try{
-      const data = await api('', { method:'POST', body: JSON.stringify({ conv:convId, handoff:true }) });
+      const data = await api('', { method:'POST', body: JSON.stringify({ conv:convId, handoff:true, app:inApp() }) });
+      follow(data.conv, data.message.at);
       if(current !== view) return;
       paint([data.message, data.reply].filter(Boolean), true);
       setMode_(data.mode);
@@ -461,4 +476,6 @@
   render();
   if(typeof adminMode !== 'undefined' && adminMode) setMode(true);
   else schedule(0);
+  // al tocar el aviso "te respondimos" se abre el chat
+  if(!isAdmin && new URLSearchParams(location.search).has('chat')) setOpen(true);
 })();

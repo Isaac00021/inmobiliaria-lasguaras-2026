@@ -86,11 +86,13 @@
       const date = val('#vDate'), time = val('#vTime');
       const button = form.querySelector('button'); button.disabled = true;
       const res = await fetch(`${API_BASE}/contacto`, { method:'POST', headers:{ 'Content-Type':'application/json' },
-        body: JSON.stringify({ name: val('#vName'), phone: val('#vPhone'), interest: 'Visita', visit: { date, time },
+        body: JSON.stringify({ name: val('#vName'), phone: val('#vPhone'), interest: 'Visita', visit: { date, time }, app: Boolean(window.LasGuarasApp?.seguirConversacion),
           msg: `Quiero visitar: ${p.title}\n${location.origin}/p/${p.id}` }) }).catch(() => null);
       button.disabled = false;
       if(res?.status === 409){ refresh(); return showToast('Esa hora se acaba de ocupar. Elegí otra.'); }
       if(!res?.ok) return showToast('No se pudo enviar. Intentá de nuevo en un minuto.');
+      const sent = await res.json().catch(() => ({}));
+      if(sent.conv) window.LasGuarasApp?.seguirConversacion?.(String(sent.conv), String(sent.at));
       close();
       showToast('Solicitud enviada. Un asesor te confirma la visita.');
     };
@@ -175,32 +177,7 @@
     });
   });
 
-  // resumen para el administrador
   const adminBar = document.getElementById('adminBar');
-  const summary = document.createElement('button');
-  summary.type = 'button';
-  summary.className = 'btn btn-outline-dark btn-sm';
-  summary.style.margin = '8px';
-  summary.textContent = '📊 Resumen';
-  adminBar.append(summary);
-  summary.onclick = async () => {
-    const headers = { 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() };
-    const get = async url => { const r = await fetch(API_BASE + url, { headers, cache:'no-store' }); if(!r.ok) throw new Error(url); return r.json(); };
-    try{
-      const [chats, views] = await Promise.all([get('/chat?list'), get('/views')]);
-      const today = new Date().toLocaleDateString('en-CA');
-      const visits = chats.filter(c => c.visit);
-      const next = visits.filter(c => c.visit.confirmada && c.visit.date >= today).sort((a, b) => (a.visit.date + a.visit.time).localeCompare(b.visit.date + b.visit.time));
-      const waiting = chats.filter(c => c.needsHuman && c.estado !== 'cerrado');
-      const top = PROPERTIES.map(p => [p.title, Number(views[p.id]) || 0]).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      const lista = items => items.length ? `<ul style="margin:4px 0 14px 18px">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p style="margin-bottom:14px">Ninguno por ahora.</p>';
-      show(`<h3>Resumen</h3>
-        <b>Clientes sin responder: ${waiting.length}</b>${lista(waiting.map(c => `${c.name} ${c.phone || ''}`))}
-        <b>Visitas pedidas: ${visits.length}</b><p style="margin-bottom:14px">Sin confirmar: ${visits.filter(c => !c.visit.confirmada && c.estado !== 'cerrado').length}</p>
-        <b>Próximas visitas confirmadas</b>${lista(next.map(c => `${c.visit.date.split('-').reverse().join('/')} ${c.visit.time}: ${c.name}`))}
-        <b>Propiedades más vistas</b>${lista(top.map(([title, n]) => `${title}: ${n}`))}`);
-    }catch(e){ showToast('No se pudo cargar el resumen'); }
-  };
 
   // agenda de visitas del administrador
   const agenda = document.createElement('button');

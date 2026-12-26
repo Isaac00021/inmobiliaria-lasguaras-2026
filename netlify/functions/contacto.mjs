@@ -42,12 +42,12 @@ export default async (req) => {
   const message = { id: `${at}-${id.slice(0, 8)}`, from: 'client', text, at };
   await store.setJSON(`m/${id}/${message.id}`, message);
   await store.setJSON(`c/${id}`, {
-    id, name, phone, email, form: true, estado: 'nuevo', ...(visit ? { visit } : {}), mode: 'human', needsHuman: true,
+    id, name, phone, email, form: true, estado: 'nuevo', ...(visit ? { visit } : {}), mode: 'human', needsHuman: true, ...(body.app === true ? { app: true } : {}),
     createdAt: at, lastAt: at, lastClientAt: at, lastFrom: 'client', lastText: (visit ? `📅 Visita ${when}. ${msg}` : `📋 ${interest}: ${msg}`).slice(0, 80),
   });
 
   await avisarTelefono(new URL(req.url).origin, visit ? 'visita' : 'contacto');
-  return json({ ok: true }, 201);
+  return json({ ok: true, conv: id, at }, 201);
 };
 
 export const config = {

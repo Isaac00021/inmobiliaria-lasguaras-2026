@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Notificación al teléfono con la app gratuita ntfy (https://ntfy.sh).
 // En Netlify: variable de entorno NTFY_TEMA = un nombre largo y difícil de adivinar.
 // Quien conozca ese nombre puede leer los avisos, por eso no llevan datos del cliente.
@@ -6,6 +7,10 @@ const AVISOS = {
   visita: { title: 'Las Guaras: piden una visita', message: 'Entrá a la agenda para confirmarla.' },
   contacto: { title: 'Las Guaras: nuevo formulario de contacto', message: 'Entrá al chat del sitio para verlo.' },
 };
+
+// Canal de cada cliente: no se puede adivinar ni sirve para saber cuál es su conversación
+export const temaCliente = (id) =>
+  (temaAvisos() ? `lg-${createHash('sha256').update(`${temaAvisos()}:${id}`).digest('hex').slice(0, 40)}` : '');
 
 export const temaAvisos = () => (process.env.NTFY_TEMA || '').trim();
 // Canal aparte y silencioso: solo le dice a la app que vuelva a leer la agenda (ntfy admite 64 caracteres)
@@ -44,4 +49,11 @@ export async function avisarAgenda() {
   const topic = temaAgenda();
   if (!topic) return false;
   return publicar({ topic, message: 'La agenda cambió', priority: 1 });
+}
+
+// Solo dice "hay novedad": la app del cliente le pregunta a la web qué pasó
+export async function avisarCliente(id) {
+  const topic = temaCliente(id);
+  if (!topic) return false;
+  return publicar({ topic, message: 'Novedad', priority: 1 });
 }
