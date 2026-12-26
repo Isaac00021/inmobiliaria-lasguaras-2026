@@ -7,6 +7,7 @@
   button.className = 'btn btn-outline-dark btn-sm';
   button.style.margin = '8px';
   button.textContent = '📊 Panel';
+  button.id = 'panelBtn';
   bar.append(button);
 
   const view = document.createElement('div');
@@ -131,7 +132,20 @@
     }
   }
   button.onclick = () => {
-    view.innerHTML = `<header><h3>Panel</h3><button type="button" data-reload>Actualizar</button><button type="button" data-close aria-label="Cerrar">✕</button></header><div class="pa-body">${empty('Cargando...')}</div>`;
+    view.innerHTML = `<header><h3>Panel</h3><button type="button" data-reload>Actualizar</button><button type="button" data-close aria-label="Cerrar">✕</button></header><nav class="pa-tools"></nav><div class="pa-body">${empty('Cargando...')}</div>`;
+    // las herramientas viven aquí: cada una usa su botón original, que en la barra queda oculto
+    view.querySelector('.pa-tools').append(...[...bar.querySelectorAll(':scope > button:not(#addPropertyBtn):not(#panelBtn)')].map(original => {
+      const tool = document.createElement('button');
+      tool.type = 'button';
+      tool.className = 'btn btn-outline-dark btn-sm';
+      tool.textContent = original.textContent;
+      tool.onclick = () => {
+        view.hidden = true;
+        original.click();
+        if(original.id === 'devicesBtn') bar.scrollIntoView({ behavior:'smooth' });
+      };
+      return tool;
+    }));
     view.querySelector('[data-reload]').onclick = load;
     view.querySelector('[data-close]').onclick = () => view.hidden = true;
     view.hidden = false;

@@ -508,11 +508,11 @@
 <link rel="preload" as="image" href="/intro.webp">
 </head>
 <body>
-<!-- animación de entrada: solo en la app (o con ?intro=1 para probarla en el navegador) -->
+<!-- animación de entrada: en la web y en la app, una vez por visita (?intro=1 la repite) -->
 <script>
 (function(){
   var test = /[?&]intro=1/.test(location.search);
-  try{ if(!test && (!window.LasGuarasApp || sessionStorage.getItem('intro'))) return; sessionStorage.setItem('intro','1'); }catch(e){ return; }
+  try{ if(!test && (sessionStorage.getItem('intro') || /[?&](ficha|abrir|visita)=/.test(location.search))) return; sessionStorage.setItem('intro','1'); }catch(e){ return; }
   var letras = function(word, start){ return word.split('').map(function(c,n){ return '<u style="animation-delay:' + (start + n*.04).toFixed(2) + 's">' + (c === ' ' ? '&nbsp;' : c) + '</u>'; }).join(''); };
   var chispas = ['#E4231C','#FFC52E','#1666B0','#E4231C','#FFC52E','#1666B0','#FFC52E','#E4231C'].map(function(c,n){ return '<s style="--a:' + (n*45+20) + 'deg;background:' + c + '"></s>'; }).join('');
   var el = document.createElement('div');
@@ -985,7 +985,7 @@
         <h2>¿Listo para vender tu propiedad?</h2>
         <p>Publicá con nosotros y llegá a cientos de compradores interesados esta semana.</p>
       </div>
-      <a href="#contacto" class="btn btn-gold">Publicar mi propiedad</a>
+      <a href="#contacto" class="btn btn-gold" data-vender>Publicar mi propiedad</a>
     </div>
   </div>
 </section>
@@ -1059,7 +1059,6 @@
               <select id="cInterest">
                 <option>Comprar una casa</option>
                 <option>Comprar un terreno</option>
-                <option>Vender mi propiedad</option>
                 <option>Rentar una propiedad</option>
                 <option>Otra consulta</option>
               </select>
@@ -1495,14 +1494,22 @@ function deviceName(){
   return system + (/; wv\)/.test(ua) ? ' (app)' : ' (navegador)');
 }
 const devicesList = document.getElementById('devicesList');
+// dibujo según el nombre guardado: teléfono, computadora con Windows u otra computadora
+function deviceIcon(name){
+  const svg = body => `<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+  if(/Android|iPhone/i.test(name)) return svg('<rect x="13" y="4" width="22" height="40" rx="5"/><path d="M21 38h6"/>');
+  const screen = '<rect x="4" y="7" width="40" height="27" rx="3"/><path d="M24 34v7M15 42h18"/>';
+  return svg(/Windows/i.test(name) ? screen + '<path fill="currentColor" stroke="none" d="M16 13h7v7h-7zM25 13h7v7h-7zM16 22h7v7h-7zM25 22h7v7h-7z"/>' : screen);
+}
 async function showDevices(){
   const headers = { 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() };
   const res = await fetch(`${API_BASE}/login`, { headers }).catch(()=>null);
   if(!res || !res.ok){ showToast('El registro de dispositivos no está activado o no hay conexión'); return; }
   devicesList.replaceChildren(...(await res.json()).map(d=>{
-    const row = document.createElement('p');
+    const row = document.createElement('div');
+    row.className = 'equipo';
     const remove = document.createElement('button');
-    row.textContent = `${d.name}${d.current ? ' (este)' : ''} · desde ${new Date(d.createdAt).toLocaleDateString('es-HN')} `;
+    row.innerHTML = `${deviceIcon(d.name)}<span><b>${esc(d.name)}</b>${d.current ? ' <em>Este equipo</em>' : ''}<small>Desde ${new Date(d.createdAt).toLocaleDateString('es-HN')}</small></span>`;
     remove.type = 'button';
     remove.className = 'btn btn-outline-dark btn-sm';
     remove.textContent = 'Quitar';

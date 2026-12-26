@@ -69,11 +69,14 @@
     if(!list.length) return showToast('Primero marcá favoritos con el 🤍');
     const text = 'Mirá las propiedades que me gustaron:\n\n' + list.map(p => `${p.title}, ${price(p)}\n${location.origin}/p/${p.id}`).join('\n\n');
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-  }), button('🏠 Quiero vender o rentar mi casa', 'btn-gold', offer));
+  }), button('🏠 Quiero vender o rentar mi casa', 'btn-gold', () => { pick(true); document.getElementById('contacto').scrollIntoView({ behavior:'smooth' }); }));
   propGrid.after(actions);
 
-  function offer(){
-    show(`<h3>Ofrecé tu propiedad</h3><form>
+  // un solo formulario en Contacto: el cliente elige si compra o si ofrece su propiedad
+  const buy = document.getElementById('contactForm');
+  const sell = document.createElement('div');
+  sell.hidden = true;
+  sell.innerHTML = `<form>
       <div class="form-group"><label for="oName">Tu nombre</label><input id="oName" required minlength="2" maxlength="60"></div>
       <div class="form-group"><label for="oPhone">WhatsApp</label><input id="oPhone" type="tel" required minlength="8" maxlength="30"></div>
       <div class="form-row"><div class="form-group"><label for="oOp">Quiero</label><select id="oOp"><option value="venta">Venderla</option><option value="renta">Rentarla</option></select></div>
@@ -82,8 +85,22 @@
       <div class="form-group"><label for="oDet">Detalles</label><textarea id="oDet" maxlength="600"></textarea></div>
       <div class="form-group"><label for="oPics">Fotos (hasta 4)</label><input id="oPics" type="file" accept="image/*" multiple></div>
       <p class="redes-nota">Al enviar aceptás que guardemos estos datos y fotos y que te contactemos.</p>
-      <button class="btn btn-primary btn-block">Enviar</button></form>`);
-    const form = box.querySelector('form'), send = form.querySelector('button');
+      <button class="btn btn-primary btn-block">Enviar mi propiedad</button></form>`;
+  const toggle = document.createElement('div');
+  toggle.className = 'redes elegir';
+  const options = [button('Comprar o rentar', 'btn-outline-dark', () => pick(false)), button('Vender o alquilar la mía', 'btn-outline-dark', () => pick(true))];
+  toggle.append(...options);
+  buy.before(toggle);
+  buy.after(sell);
+  function pick(selling){
+    buy.hidden = selling;
+    sell.hidden = !selling;
+    options.forEach((b, n) => { b.classList.toggle('elegida', Boolean(n) === selling); b.setAttribute('aria-pressed', String(Boolean(n) === selling)); });
+  }
+  pick(false);
+  document.addEventListener('click', e => { if(e.target.closest('[data-vender]')) pick(true); });
+  {
+    const form = sell.querySelector('form'), send = form.querySelector('button');
     form.onsubmit = async e => {
       e.preventDefault();
       const v = id => form.querySelector(id).value.trim();
@@ -95,9 +112,10 @@
         // también cae en la bandeja, con su notificación
         await fetch(`${API_BASE}/contacto`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name:data.name, phone:data.phone,
           interest:'Propietario', msg:`Quiero ${data.operation === 'renta' ? 'rentar' : 'vender'} mi propiedad en ${data.location}. Las fotos están en "Propietarios".` }) }).catch(() => {});
-        close(); showToast('Recibido. Un asesor te contactará.');
+        form.reset(); send.disabled = false; send.textContent = 'Enviar mi propiedad';
+        showToast('Recibido. Un asesor te contactará.');
       }catch(err){
-        send.disabled = false; send.textContent = 'Enviar';
+        send.disabled = false; send.textContent = 'Enviar mi propiedad';
         showToast('No se pudo enviar. Intentá de nuevo.');
       }
     };
