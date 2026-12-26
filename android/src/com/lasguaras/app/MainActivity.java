@@ -153,6 +153,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void probarAviso() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    pedirPermisoDeAvisos();
+                    try {
+                        Avisos.notificar(MainActivity.this, "Prueba: las notificaciones funcionan");
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "No se pudo mostrar el aviso", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
         public String leerClave() {
             return Sesion.clave(MainActivity.this);
         }

@@ -64,7 +64,7 @@
       <form id="visitForm">
         <div class="form-group"><label for="vName">Tu nombre</label><input id="vName" required minlength="2" maxlength="60" autocomplete="name"></div>
         <div class="form-group"><label for="vPhone">Teléfono o WhatsApp</label><input id="vPhone" type="tel" required minlength="7" maxlength="30" autocomplete="tel"></div>
-        <div class="form-row"><div class="form-group"><label for="vDate">Día (lunes a sábado)</label><input id="vDate" type="date" min="${min}" required></div>
+        <div class="form-row"><div class="form-group"><label for="vDate">Día</label><input id="vDate" type="date" min="${min}" required></div>
         <div class="form-group"><label for="vTime">Hora</label><select id="vTime" required>${hours.map(h => `<option>${h}</option>`).join('')}</select></div></div>
         <button class="btn btn-primary btn-block">Pedir visita</button>
       </form>`);
@@ -84,7 +84,6 @@
       e.preventDefault();
       const val = id => form.querySelector(id).value.trim();
       const date = val('#vDate'), time = val('#vTime');
-      if(new Date(date + 'T12:00').getDay() === 0) return showToast('Los domingos no hay visitas. Elegí otro día.');
       const button = form.querySelector('button'); button.disabled = true;
       const res = await fetch(`${API_BASE}/contacto`, { method:'POST', headers:{ 'Content-Type':'application/json' },
         body: JSON.stringify({ name: val('#vName'), phone: val('#vPhone'), interest: 'Visita', visit: { date, time },
@@ -244,4 +243,14 @@
     box.querySelectorAll('[data-resp]').forEach(b => b.onclick = () =>
       document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c: list[b.dataset.resp], api } })));
   };
+
+  if(window.LasGuarasApp?.probarAviso){
+    const test = document.createElement('button');
+    test.type = 'button';
+    test.className = 'btn btn-outline-dark btn-sm';
+    test.style.margin = '8px';
+    test.textContent = '🔔 Probar notificación';
+    test.onclick = () => window.LasGuarasApp.probarAviso();
+    adminBar.append(test);
+  }
 })();

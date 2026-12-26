@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.lasguaras.app" android:versionCode="9" android:versionName="1.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.lasguaras.app" android:versionCode="10" android:versionName="1.9">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <!-- Android 14 lo exige para programar la revisión de avisos que necesita red -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
   <!-- Avisos al instante: conexión abierta en segundo plano -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>

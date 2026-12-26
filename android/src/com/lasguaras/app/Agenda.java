@@ -27,6 +27,15 @@ public class Agenda extends BroadcastReceiver {
         return PendingIntent.getBroadcast(c, 0, i, 0x04000000 | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    // a la hora exacta si el teléfono lo permite; si no, aproximada
+    private static void poner(AlarmManager am, long cuando, PendingIntent aviso) {
+        try {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, aviso);
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, aviso);
+        }
+    }
+
     /** Se llama con la lista de conversaciones; pone las alarmas vigentes y quita las que sobran. */
     static void programar(Context c, JSONArray lista) throws Exception {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
@@ -43,10 +52,20 @@ public class Agenda extends BroadcastReceiver {
             long[] antes = { 24 * HORA, HORA };
             String[] textos = { "Tenés una visita mañana a las " + hora, "Tenés una visita en una hora (" + hora + ")" };
             for (int k = 0; k < 2; k++) {
-                if (cuando - antes[k] <= ahora) continue;
+                if (cuando <= ahora) continue;
                 String clave = conv.optString("id") + "/" + v.optString("date") + "/" + hora + "/" + k;
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando - antes[k], alarma(c, clave, textos[k]));
+                // se conserva aunque ya sea la hora: así no se cancela un aviso que Android atrasó
                 nuevas.add(clave);
+                if (Sesion.prefs(c).getBoolean("visto:" + clave, false)) continue;
+                long suena = cuando - antes[k];
+                String texto = textos[k];
+                if (suena <= ahora) {
+                    if (k == 0) continue;
+                    // confirmada o revisada con menos de una hora: se avisa ya
+                    suena = ahora + 3000;
+                    texto = "Tenés una visita pronto, a las " + hora;
+                }
+                poner(am, suena, alarma(c, clave, texto));
             }
         }
         for (String vieja : Sesion.prefs(c).getStringSet("alarmas", new HashSet<String>())) {
@@ -79,6 +98,7 @@ public class Agenda extends BroadcastReceiver {
                 .setDefaults(Notification.DEFAULT_ALL);
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE))
                 .notify(intent.getDataString().hashCode(), aviso.build());
+            Sesion.prefs(c).edit().putBoolean("visto:" + intent.getData().getSchemeSpecificPart(), true).apply();
         } catch (Exception e) {
             android.util.Log.w("LasGuaras", "No se pudo mostrar el recordatorio", e);
         }
