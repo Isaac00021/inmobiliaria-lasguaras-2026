@@ -28,6 +28,10 @@ public class MainActivity extends Activity {
     private static final String HOST = "inmobiliarialasguaras.netlify.app";
     private static final String HOME = "https://" + HOST + "/";
     private static final int PICK_FILES = 1;
+    private static final int TOMAR_FOTO = 3;
+    private static final int GUARDAR = 4;
+    private final java.util.ArrayList<Uri> tomadas = new java.util.ArrayList<Uri>();
+    private java.io.File temporal;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -99,6 +103,21 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
+                new AlertDialog.Builder(MainActivity.this)
+                    .setItems(new String[] { "Tomar foto", "Elegir de la galería" }, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int cual) {
+                            if (cual == 0) { tomadas.clear(); tomarFoto(); }
+                            else galeria();
+                        }
+                    })
+                    .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                        @Override public void onCancel(DialogInterface d) { entregar(null); }
+                    })
+                    .show();
+                return true;
+            }
+
+            private void galeria() {
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("image/*");
@@ -106,10 +125,8 @@ public class MainActivity extends Activity {
                 try {
                     startActivityForResult(intent, PICK_FILES);
                 } catch (ActivityNotFoundException e) {
-                    fileCallback = null;
-                    return false;
+                    entregar(null);
                 }
-                return true;
             }
         });
 
@@ -126,6 +143,72 @@ public class MainActivity extends Activity {
             return HOME + "?p=" + Uri.encode(path.substring(3));
         }
         return uri.toString();
+    }
+
+    private void entregar(Uri[] fotos) {
+        if (fileCallback != null) fileCallback.onReceiveValue(fotos);
+        fileCallback = null;
+    }
+
+    private void tomarFoto() {
+        Uri destino = Archivos.uri(Archivos.archivo(this, "foto-" + System.currentTimeMillis() + ".jpg"));
+        Intent camara = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, destino)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        camara.setClipData(android.content.ClipData.newRawUri("foto", destino));
+        tomadas.add(destino);
+        try {
+            startActivityForResult(camara, TOMAR_FOTO);
+        } catch (ActivityNotFoundException e) {
+            entregar(null);
+        }
+    }
+
+    private void despuesDeFoto(int result) {
+        if (result != RESULT_OK) tomadas.remove(tomadas.size() - 1);
+        if (result != RESULT_OK || tomadas.size() >= 6) {
+            entregar(tomadas.isEmpty() ? null : tomadas.toArray(new Uri[0]));
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setMessage("Fotos tomadas: " + tomadas.size())
+            .setCancelable(false)
+            .setPositiveButton("Tomar otra", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) { tomarFoto(); }
+            })
+            .setNegativeButton("Listo", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) { entregar(tomadas.toArray(new Uri[0])); }
+            })
+            .show();
+    }
+
+    private void compartir(String mime, String texto) {
+        Uri uri = Archivos.uri(temporal);
+        Intent envio = new Intent(Intent.ACTION_SEND).setType(mime)
+            .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, texto)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        envio.setClipData(android.content.ClipData.newRawUri("archivo", uri));
+        // Facebook no acepta texto de otras apps: queda copiado para pegarlo
+        if (texto.length() > 0) {
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                .setPrimaryClip(android.content.ClipData.newPlainText("publicación", texto));
+        }
+        startActivity(Intent.createChooser(envio, "Compartir"));
+    }
+
+    private void guardarEn(Uri destino) {
+        try {
+            java.io.InputStream entra = new java.io.FileInputStream(temporal);
+            java.io.OutputStream sale = getContentResolver().openOutputStream(destino);
+            byte[] trozo = new byte[32768];
+            int n;
+            while ((n = entra.read(trozo)) != -1) sale.write(trozo, 0, n);
+            sale.close();
+            entra.close();
+            Toast.makeText(this, "Archivo guardado", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "No se pudo guardar", Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Lo que la página puede pedirle a la app: recordar la sesión del administrador. */
@@ -183,6 +266,41 @@ public class MainActivity extends Activity {
                         Agenda.mostrar(MainActivity.this, 6, "Prueba: los recordatorios de visitas funcionan");
                     } catch (Exception e) {
                         Toast.makeText(MainActivity.this, "No se pudo mostrar el aviso", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
+
+        // La página manda el archivo por partes: archivoNuevo, archivoParte (varias) y archivoListo
+        @JavascriptInterface
+        public void archivoNuevo(String nombre) {
+            temporal = Archivos.archivo(MainActivity.this, nombre);
+            temporal.delete();
+        }
+
+        @JavascriptInterface
+        public boolean archivoParte(String base64) {
+            try {
+                java.io.FileOutputStream sale = new java.io.FileOutputStream(temporal, true);
+                sale.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                sale.close();
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void archivoListo(final String modo, final String mime, final String texto) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if ("compartir".equals(modo)) compartir(mime, texto);
+                        else startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
+                            .putExtra(Intent.EXTRA_TITLE, temporal.getName()), GUARDAR);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "No hay una app para eso", Toast.LENGTH_LONG).show();
                     }
                 }
             });
@@ -254,6 +372,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == TOMAR_FOTO && !tomadas.isEmpty()) { despuesDeFoto(result); return; }
+        if (request == GUARDAR && result == RESULT_OK && data != null) { guardarEn(data.getData()); return; }
         if (request != PICK_FILES || fileCallback == null) return;
         Uri[] files = null;
         if (result == RESULT_OK && data != null) {

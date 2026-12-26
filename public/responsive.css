@@ -130,3 +130,20 @@ a.share-btn[href^="https://wa.me/"]::before{ margin:0; width:18px; height:18px; 
   background:var(--white); border:2px solid var(--blue-deep); border-radius:16px; padding:14px; box-shadow:var(--shadow-lg); }
 .aviso-version p{ flex:1 1 100%; margin:0; }
 .aviso-version b, .aviso-version span{ display:block; } .aviso-version span{ font-size:13px; color:var(--ink-soft); }
+
+.cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
+.cal button{ position:relative; aspect-ratio:1; min-width:0; padding:0; font:inherit; border:1px solid var(--line); border-radius:8px; background:var(--white); color:var(--ink); cursor:pointer; }
+.cal button.con{ background:#FFF0C2; color:#222; font-weight:800; }
+.cal button.hoy{ border:2px solid #E4231C; }
+.cal button.sel{ background:var(--blue-deep); color:var(--white); }
+.cal small{ position:absolute; right:3px; bottom:1px; font-size:10px; }
+.cal-mes{ display:flex; justify-content:space-between; align-items:center; margin:8px 0; }
+.cal-mes strong{ display:inline-block; }
+.cal-mes strong::first-letter, .cal-titulo::first-letter{ text-transform:uppercase; }
+.cal-titulo{ margin:14px 0 6px; }
+.cal-cita{ border-top:1px solid var(--line); padding-top:8px; margin-top:8px; }
+
+.comparar{ width:100%; border-collapse:collapse; font-size:13px; }
+.comparar th,.comparar td{ border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top; min-width:90px; }
+.comparar img{ width:100%; max-width:150px; border-radius:8px; display:block; }
+.bajo{ font-size:12px; font-weight:800; color:#1B8A3A; margin-bottom:4px; }

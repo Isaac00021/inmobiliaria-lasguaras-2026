@@ -1367,6 +1367,7 @@ function cardHTML(p){
     </div>
     <div class="prop-body">
       <div class="prop-price">${priceLabel}</div>
+      ${p.prevPrice > p.price && p.status !== 'vendida' ? `<div class="bajo">⬇️ Bajó de precio <s>${fmtL(p.prevPrice)}</s></div>` : ''}
       ${adminMode ? `<div class="prop-views">👁️ ${Number(VIEWS[p.id]) || 0} visitas</div>` : ''}
       <div class="prop-title"><a href="/p/${encodeURIComponent(p.id)}" data-detail="${esc(p.id)}">${esc(p.title)}</a></div>
       <div class="prop-loc">📍 ${esc(p.location || p.loc || '')}</div>
@@ -1639,6 +1640,10 @@ propForm.addEventListener('submit', async (e)=>{
       body: JSON.stringify(payload)
     });
     if(!res.ok) throw new Error('Error al publicar');
+    if(!editingId){
+      const saved = await res.json().catch(() => null);
+      document.dispatchEvent(new CustomEvent('propiedad-publicada', { detail:{ ...payload, photos:undefined, id: saved?.id || saved?.property?.id } }));
+    }
 
     propForm.reset();
     pPhotosCount.textContent = 'Ninguna foto seleccionada';
@@ -1751,6 +1756,7 @@ function openModal(id){
       ${adminMode ? '' : '<button class="btn btn-gold" id="modalChatBtn">💬 Consultar en chat en vivo</button>'}
       <a href="${shareLink(p)}" target="_blank" rel="noopener" class="btn btn-outline-dark">📤 Compartir</a>
       ${adminMode ? `<button class="btn btn-primary" data-publicar="${esc(p.id)}">📣 Publicar en redes</button>` : p.status !== 'vendida' ? `<button class="btn btn-outline-dark" data-visita="${esc(p.id)}">📅 Agendar visita</button>` : ''}
+      <button type="button" class="btn btn-outline-dark" data-ficha="${esc(p.id)}">📄 Ficha PDF</button>
       <button class="btn btn-outline-dark" id="modalCloseBtn">Cerrar</button>
     </div>
     ${similarHTML(p)}
@@ -2385,6 +2391,7 @@ if(/Android/i.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent)){
 }
 </script>
 <script src="extras.js"></script>
+<script src="mas.js"></script>
 <script src="panel.js"></script>
 <script src="actualizar.js"></script>
 </body>

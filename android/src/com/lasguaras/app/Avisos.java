@@ -179,6 +179,9 @@ public class Avisos extends JobService {
         if ("visita".equals(tipo)) {
             mostrar(c, 4, "solicitudes", "Solicitudes de visita", "Las Guaras: piden una visita",
                 "Tocá y entrá a la agenda para confirmarla");
+        } else if ("propietario".equals(tipo)) {
+            mostrar(c, 7, "propietarios", "Propietarios", "Las Guaras: un propietario ofrece su casa",
+                "Tocá para ver los datos y las fotos");
         } else if ("contacto".equals(tipo)) {
             mostrar(c, 5, "formularios", "Formulario de contacto", "Las Guaras: nuevo formulario de contacto",
                 "Tocá para verlo");
@@ -193,7 +196,7 @@ public class Avisos extends JobService {
             throws Exception {
         Notification.Builder aviso = base(c, canal, nombre, 4);
         boolean agenda = "visitas".equals(canal) || "solicitudes".equals(canal);
-        aviso.setContentIntent(abrir(c, agenda ? "?abrir=agenda" : "?abrir=chat"))
+        aviso.setContentIntent(abrir(c, agenda ? "?abrir=agenda" : "propietarios".equals(canal) ? "?abrir=propietarios" : "?abrir=chat"))
             .setSmallIcon(icono(c, "ic_aviso"))
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), icono(c, "logo_aviso")))
             .setColor(0xFFE4231C)

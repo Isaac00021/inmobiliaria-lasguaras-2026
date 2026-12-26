@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 const AVISOS = {
   chat: { title: 'Las Guaras: un cliente espera respuesta', message: 'Entrá al chat del sitio para contestarle.' },
   visita: { title: 'Las Guaras: piden una visita', message: 'Entrá a la agenda para confirmarla.' },
+  propietario: { title: 'Las Guaras: un propietario ofrece su casa', message: 'Entrá a Propietarios para verlo.' },
   contacto: { title: 'Las Guaras: nuevo formulario de contacto', message: 'Entrá al chat del sitio para verlo.' },
 };
 

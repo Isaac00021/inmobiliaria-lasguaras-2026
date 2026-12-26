@@ -108,6 +108,10 @@ export default async (req) => {
       updatedAt: Date.now(),
     };
 
+    // etiqueta "Bajó de precio": se recuerda el precio anterior mientras siga rebajada
+    const before = old?.operation === property.operation ? (property.price < old.price ? old.price : old.prevPrice) : 0;
+    if (property.price > 0 && before > property.price) property.prevPrice = before;
+
     await store.setJSON(id, property);
     if (replaced) await borrarFotos(old?.photos);
     return new Response(JSON.stringify(property), {
