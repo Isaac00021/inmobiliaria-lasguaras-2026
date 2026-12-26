@@ -169,7 +169,14 @@
       <div class="form-row"><div class="form-group"><label for="aDate">Día</label><input id="aDate" type="date" value="${esc(c.visit.date)}"></div>
       <div class="form-group"><label for="aTime">Hora</label><input id="aTime" type="time" step="1800" value="${esc(c.visit.time)}"></div></div>
       <div class="redes"><button type="button" class="btn btn-primary btn-sm" data-ok="1">Confirmar</button>
-      <button type="button" class="btn btn-outline-dark btn-sm" data-ok="">Proponer esta hora</button></div><div id="aWa"></div>`);
+      <button type="button" class="btn btn-outline-dark btn-sm" data-ok="">Proponer esta hora</button>
+      <button type="button" class="btn btn-outline-dark btn-sm" id="aBorrar">🗑️ Borrar visita</button></div><div id="aWa"></div>`);
+    box.querySelector('#aBorrar').onclick = () => document.dispatchEvent(new CustomEvent('borrar-visita', { detail:{ c, api, done: () => {
+      delete c.visit;
+      close();
+      // si la agenda o el panel están abiertos, se vuelven a cargar
+      document.dispatchEvent(new Event('visitas-cambiaron'));
+    } } }));
     box.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
       const date = box.querySelector('#aDate').value, time = box.querySelector('#aTime').value, confirmada = Boolean(b.dataset.ok);
       if(!date || !time) return showToast('Elegí día y hora');
