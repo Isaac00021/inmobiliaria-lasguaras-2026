@@ -505,6 +505,7 @@
 </style>
 <link rel="stylesheet" href="chat.css">
 <link rel="stylesheet" href="responsive.css">
+<link rel="preload" as="image" href="/intro.webp">
 </head>
 <body>
 <!-- animación de entrada: solo en la app (o con ?intro=1 para probarla en el navegador) -->
@@ -512,29 +513,46 @@
 (function(){
   var test = /[?&]intro=1/.test(location.search);
   try{ if(!test && (!window.LasGuarasApp || sessionStorage.getItem('intro'))) return; sessionStorage.setItem('intro','1'); }catch(e){ return; }
+  var letras = function(word, start){ return word.split('').map(function(c,n){ return '<u style="animation-delay:' + (start + n*.04).toFixed(2) + 's">' + (c === ' ' ? '&nbsp;' : c) + '</u>'; }).join(''); };
+  var chispas = ['#E4231C','#FFC52E','#1666B0','#E4231C','#FFC52E','#1666B0','#FFC52E','#E4231C'].map(function(c,n){ return '<s style="--a:' + (n*45+20) + 'deg;background:' + c + '"></s>'; }).join('');
   var el = document.createElement('div');
   el.id = 'intro';
   el.setAttribute('aria-hidden','true');
   el.innerHTML = '<style>'
-    + '#intro{position:fixed;inset:0;z-index:99999;background:#fdfdfd;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s}'
-    + '#intro svg{width:min(62vw,280px);animation:ientra .7s cubic-bezier(.3,1.5,.5,1) both,isalta .5s 1.25s ease}'
-    + '#intro b,#intro i{font-style:normal;text-align:center;line-height:1.15;animation:isube .5s both}'
-    + '#intro b{font:800 clamp(24px,7vw,32px)/1.15 system-ui,sans-serif;color:#E4231C;margin-top:18px;animation-delay:.7s}'
-    + '#intro b small{display:block;font-size:.6em;color:#0B3D66;letter-spacing:4px}'
-    + '#intro i{font:800 15px system-ui,sans-serif;color:#fff;background:#0B3D66;border-radius:99px;padding:5px 18px;letter-spacing:5px;margin-top:14px;animation-delay:1s}'
-    + '#intro .cerrado{opacity:0;animation:iguino 1s 1.3s}#intro .abierto{animation:iabre 1s 1.3s}'
-    + '@keyframes ientra{from{opacity:0;transform:scale(.4) rotate(-8deg)}}@keyframes isube{from{opacity:0;transform:translateY(16px)}}'
-    + '@keyframes isalta{50%{transform:rotate(5deg) scale(1.05)}}@keyframes iguino{10%,55%{opacity:1}70%,100%{opacity:0}}@keyframes iabre{10%,55%{opacity:0}70%,100%{opacity:1}}'
+    + '#intro{position:fixed;inset:0;z-index:99999;overflow:hidden;background:#FFF8EC;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,sans-serif;transition:opacity .35s,transform .35s}'
+    + '#intro *{box-sizing:border-box;text-decoration:none;font-style:normal;animation-fill-mode:both!important;animation-play-state:paused!important}#intro.ya *{animation-play-state:running!important}'
+    + '#intro .escena{position:relative;width:min(60vw,270px);aspect-ratio:592/780}'
+    + '#intro .guara{position:absolute;inset:0;transform-origin:50% 95%;will-change:transform;animation:icae .9s linear .05s,ibaila .8s ease-in-out 1.9s}'
+    + '#intro img,#intro svg{position:absolute;inset:0;width:100%;height:100%}'
+    + '#intro .cerrado{opacity:0;animation:iguino .6s linear 1.25s}'
+    + '#intro .estrella{position:absolute;left:63%;top:13%;width:13%;aspect-ratio:1;background:#FFC52E;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);transform:scale(0);animation:iestrella .7s ease-out 1.3s}'
+    + '#intro s{position:absolute;left:50%;top:46%;width:12px;height:30px;margin:-15px -6px;border-radius:9px;opacity:0;animation:ivuela .8s ease-out .42s}'
+    + '#intro .nombre{margin-top:14px;text-align:center;font-weight:900;color:#E4231C;font-size:clamp(26px,8vw,34px);line-height:1.15}'
+    + '#intro .nombre div+div{font-size:.62em;color:#0B3D66;letter-spacing:4px}'
+    + '#intro u{display:inline-block;animation:iletra .45s cubic-bezier(.3,1.8,.5,1)}'
+    + '#intro .app{margin-top:14px;font-weight:900;font-size:15px;letter-spacing:5px;color:#fff;background:#0B3D66;border-radius:99px;padding:6px 16px 6px 21px;animation:ipop .5s cubic-bezier(.3,2,.5,1) 1.55s}'
+    + '@keyframes icae{0%{transform:translate3d(0,-80vh,0) scale(.85,1.2);animation-timing-function:cubic-bezier(.5,0,1,.6)}45%{transform:translate3d(0,0,0) scale(.9,1.12)}55%{transform:scale(1.22,.76);animation-timing-function:ease-out}72%{transform:translate3d(0,-7%,0) scale(.92,1.1);animation-timing-function:ease-in}86%{transform:scale(1.07,.93)}100%{transform:none}}'
+    + '@keyframes ibaila{25%{transform:rotate(-6deg) scale(1.03)}50%{transform:rotate(5deg)}75%{transform:rotate(-3deg)}}'
+    + '@keyframes iguino{0%,100%{opacity:0}12%,85%{opacity:1}}'
+    + '@keyframes iestrella{50%{transform:scale(1.3) rotate(90deg)}100%{transform:scale(0) rotate(180deg)}}'
+    + '@keyframes ivuela{0%{opacity:1;transform:rotate(var(--a)) translateY(-60px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-46vw) scale(.5)}}'
+    + '@keyframes iletra{from{opacity:0;transform:translate3d(0,24px,0) scale(.3)}}@keyframes ipop{from{opacity:0;transform:scale(0)}}'
     + '@media (prefers-reduced-motion:reduce){#intro *{animation:none!important}}'
     + '</style>'
-    + '<svg viewBox="200 20 592 790"><image href="/logo.jpg" width="992" height="1056"/>'
-    + '<g class="cerrado"><ellipse cx="531" cy="183" rx="14" ry="19" fill="#fff"/><path d="M517 185 Q531 170 546 184" fill="none" stroke="#111" stroke-width="7" stroke-linecap="round"/></g></svg>'
-    + '<b>Inmobiliaria<small>LAS GUARAS</small></b><i>APP</i>';
-  /* el texto del logo queda fuera: se recorta por debajo de la casa */
+    + chispas
+    + '<div class="escena"><div class="guara"><img src="/intro.webp" alt="">'
+    + '<svg class="cerrado" viewBox="200 30 592 780"><ellipse cx="531" cy="183" rx="14" ry="19" fill="#fff"/><path d="M515 187 Q531 167 548 186" fill="none" stroke="#111" stroke-width="8" stroke-linecap="round"/></svg>'
+    + '<i class="estrella"></i></div></div>'
+    + '<div class="nombre"><div>' + letras('Inmobiliaria', .75) + '</div><div>' + letras('LAS GUARAS', 1.1) + '</div></div><div class="app">APP</div>';
   document.body.appendChild(el);
-  var done = function(){ el.style.opacity = 0; setTimeout(function(){ el.remove(); }, 400); };
+  var done = function(){ if(el.dataset.fin) return; el.dataset.fin = 1; el.style.opacity = 0; el.style.transform = 'scale(1.12)'; setTimeout(function(){ el.remove(); }, 380); };
   el.onclick = done;
-  setTimeout(done, 3000);
+  // empieza cuando el dibujo ya está listo, para que no dé tirones
+  var begun = false;
+  var begin = function(){ if(begun) return; begun = true; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add('ya'); setTimeout(done, 3100); }); }); };
+  var img = el.querySelector('img');
+  if(img.decode) img.decode().then(begin, begin); else img.onload = begin;
+  setTimeout(begin, 1500);
 })();
 </script>
 
