@@ -547,9 +547,37 @@
   document.body.appendChild(el);
   var done = function(){ if(el.dataset.fin) return; el.dataset.fin = 1; el.style.opacity = 0; el.style.transform = 'scale(1.12)'; setTimeout(function(){ el.remove(); }, 380); };
   el.onclick = done;
+  // sonidos de caricatura generados en el momento (sin archivos), al ritmo de la animación
+  var sonar = function(){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    var ac = new AC();
+    var nota = function(t, dur, de, a, vol, tipo){
+      var o = ac.createOscillator(), g = ac.createGain(), ini = ac.currentTime + t;
+      o.type = tipo || 'sine';
+      o.frequency.setValueAtTime(de, ini);
+      o.frequency.exponentialRampToValueAtTime(a, ini + dur);
+      g.gain.setValueAtTime(.001, ini);
+      g.gain.exponentialRampToValueAtTime(vol, ini + .02);
+      g.gain.exponentialRampToValueAtTime(.001, ini + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(ini); o.stop(ini + dur + .02);
+    };
+    var tocar = function(){
+      nota(.05, .4, 1400, 350, .18);                  // silbido al caer
+      nota(.45, .22, 110, 420, .35, 'triangle');      // boing
+      nota(.67, .3, 380, 160, .22, 'triangle');
+      nota(1.32, .35, 1568, 1560, .2);                // campanita del guiño
+      nota(1.42, .5, 2093, 2080, .16);
+      nota(1.58, .14, 300, 900, .22);                 // pop de "APP"
+      setTimeout(function(){ ac.close(); }, 2500);
+    };
+    // si el teléfono o navegador bloquea el sonido, no se toca nada
+    if(ac.state === 'running') tocar(); else ac.resume().then(function(){ if(!el.dataset.fin) tocar(); });
+  };
   // empieza cuando el dibujo ya está listo, para que no dé tirones
   var begun = false;
-  var begin = function(){ if(begun) return; begun = true; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add('ya'); setTimeout(done, 3100); }); }); };
+  var begin = function(){ if(begun) return; begun = true; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add('ya'); try{ sonar(); }catch(e){} setTimeout(done, 3100); }); }); };
   var img = el.querySelector('img');
   if(img.decode) img.decode().then(begin, begin); else img.onload = begin;
   setTimeout(begin, 1500);

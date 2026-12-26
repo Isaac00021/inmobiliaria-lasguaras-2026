@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
+        // deja sonar la animación de entrada sin tener que tocar la pantalla
+        s.setMediaPlaybackRequiresUserGesture(false);
         // Solo el sitio propio carga dentro de la app (lo demás se abre fuera), así que solo él ve este puente
         web.addJavascriptInterface(new Puente(), "LasGuarasApp");
 
