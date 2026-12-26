@@ -9,7 +9,11 @@ public class AlEncender extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         if (Sesion.clave(c).length() == 0) return;
-        Avisos.programar(c);
+        try {
+            Avisos.programar(c);
+        } catch (RuntimeException e) {
+            // sin la revisión periódica, la escucha al instante sigue funcionando
+        }
         Escucha.iniciar(c);
     }
 }

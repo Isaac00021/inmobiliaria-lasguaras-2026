@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
@@ -130,7 +131,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void guardarSesion(String clave, String dispositivo) {
             Sesion.guardar(MainActivity.this, clave, dispositivo);
-            Avisos.programar(MainActivity.this);
+            try {
+                Avisos.programar(MainActivity.this);
+            } catch (RuntimeException e) {
+                Log.w("LasGuaras", "No se pudo programar la revisión de avisos", e);
+            }
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     pedirPermisoDeAvisos();
