@@ -172,3 +172,13 @@ body:has(.panel-admin:not([hidden])) .modal-overlay{ z-index:2500 !important; }
 .form-group input[type="file"]:hover{ border-color:var(--blue-deep); }
 .form-group input[type="file"]:hover::file-selector-button{ background:var(--blue); }
 .form-group input[type="file"]:focus-visible{ outline:3px solid var(--gold); outline-offset:2px; border-color:var(--blue-deep); }
+
+/* animación de los botones de redes: con el mouse, el teclado o al tocarlos */
+.social-row a[data-red]{ position:relative; transition:transform .25s cubic-bezier(.3,1.8,.5,1), box-shadow .25s; }
+.social-row a[data-red]::after{ content:""; position:absolute; inset:-5px; border-radius:50%; border:2px solid var(--gold); opacity:0; transform:scale(.7); transition:opacity .2s, transform .25s; }
+.social-row a[data-red]:hover, .social-row a[data-red]:focus-visible{ transform:translateY(-6px) scale(1.12); box-shadow:0 10px 20px rgba(0,0,0,.35); outline:none; }
+.social-row a[data-red]:hover::after, .social-row a[data-red]:focus-visible::after{ opacity:1; transform:none; }
+.social-row a[data-red]:hover span, .social-row a[data-red]:focus-visible span{ animation:red-meneo .5s ease; }
+.social-row a[data-red]:active{ transform:scale(.92); }
+@keyframes red-meneo{ 25%{ transform:rotate(-14deg) scale(1.1); } 60%{ transform:rotate(10deg) scale(1.1); } }
+@media (prefers-reduced-motion:reduce){ .social-row a[data-red], .social-row a[data-red]::after{ transition:none; } .social-row a[data-red] span{ animation:none !important; } }
