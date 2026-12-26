@@ -99,6 +99,18 @@ export default async (req) => {
     return json({ messages: messages.filter(Boolean), mode: aiAnswers(conv) ? 'ai' : 'human' });
   }
 
+  // Seguimiento del cliente: solo el administrador
+  if (req.method === 'PATCH') {
+    if (!isAdmin) return json({ error: 'No autorizado' }, 401);
+    const body = (await req.json().catch(() => null)) || {};
+    const id = String(body.conv || '');
+    if (!ID_RE.test(id) || !['nuevo', 'contactado', 'visita', 'cerrado'].includes(body.estado)) return json({ error: 'Datos no válidos' }, 400);
+    const conv = await store.get(`c/${id}`, { type: 'json' });
+    if (!conv) return json({ error: 'La conversación no existe' }, 404);
+    await store.setJSON(`c/${id}`, { ...conv, estado: body.estado });
+    return json({ ok: true });
+  }
+
   if (req.method === 'POST') {
     const body = (await req.json().catch(() => null)) || {};
     const handoff = body.handoff === true && !isAdmin;
@@ -146,7 +158,7 @@ export default async (req) => {
     const message = await add(
       isAdmin ? 'admin' : 'client',
       text,
-      isAdmin ? { mode: 'human', needsHuman: false, notifiedAt: 0 } : handoff ? toHuman : {}
+      isAdmin ? { mode: 'human', needsHuman: false, notifiedAt: 0, ...(!conv.estado || conv.estado === 'nuevo' ? { estado: 'contactado' } : {}) } : handoff ? toHuman : {}
     );
     let reply = null;
 

@@ -23,6 +23,11 @@ export default async (req) => {
   const msg = clean(body.msg, 800);
   if (name.length < 2 || phone.length < 7 || msg.length < 5) return json({ error: 'Faltan datos' }, 400);
 
+  // solicitud de visita: día y hora propuestos
+  const date = clean(body.visit?.date, 10);
+  const time = clean(body.visit?.time, 5);
+  const visit = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ? { date, time } : null;
+
   const store = getStore({ name: 'chat', consistency: 'strong' });
   const day = `contacto/${new Date().toISOString().slice(0, 10)}`;
   const used = (await store.get(day, { type: 'json' })) || 0;
@@ -31,12 +36,13 @@ export default async (req) => {
 
   const id = crypto.randomUUID();
   const at = Date.now();
-  const text = `📋 Formulario de contacto\nInterés: ${interest}\nTeléfono: ${phone}\nCorreo: ${email}\n\n${msg}`;
+  const when = visit ? `${date.split('-').reverse().join('/')} a las ${time}` : '';
+  const text = `${visit ? `📅 Solicitud de visita: ${when}` : `📋 Formulario de contacto\nInterés: ${interest}`}\nTeléfono: ${phone}${email ? `\nCorreo: ${email}` : ''}\n\n${msg}`;
   const message = { id: `${at}-${id.slice(0, 8)}`, from: 'client', text, at };
   await store.setJSON(`m/${id}/${message.id}`, message);
   await store.setJSON(`c/${id}`, {
-    id, name, phone, email, form: true, mode: 'human', needsHuman: true,
-    createdAt: at, lastAt: at, lastClientAt: at, lastFrom: 'client', lastText: `📋 ${interest}: ${msg}`.slice(0, 80),
+    id, name, phone, email, form: true, estado: 'nuevo', ...(visit ? { visit } : {}), mode: 'human', needsHuman: true,
+    createdAt: at, lastAt: at, lastClientAt: at, lastFrom: 'client', lastText: (visit ? `📅 Visita ${when}. ${msg}` : `📋 ${interest}: ${msg}`).slice(0, 80),
   });
 
   await avisarTelefono(new URL(req.url).origin);

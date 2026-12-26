@@ -1,5 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import { esAdmin } from '../lib/admin.mjs';
+import { fotoStore, fotoUrl, guardarFotos, borrarFotos } from '../lib/fotos.mjs';
 
 export default async (req) => {
   const store = getStore('properties');
@@ -16,6 +17,15 @@ export default async (req) => {
   // Cualquier visitante puede LEER la lista de propiedades (sitio público)
   if (req.method === 'GET') {
     const params = new URL(req.url).searchParams;
+
+    if (params.has('img')) {
+      const key = params.get('img') + (params.has('m') ? '-m' : '');
+      const bytes = await fotoStore().get(key, { type: 'arrayBuffer' });
+      if (!bytes) return new Response('Foto no encontrada', { status: 404, headers: cors });
+      return new Response(bytes, {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', ...cors },
+      });
+    }
 
     // Una sola foto como imagen, para que el navegador la cargue aparte y la guarde en caché
     if (params.has('photo')) {
@@ -40,10 +50,8 @@ export default async (req) => {
     // La lista lleva solo la dirección de cada foto; "v" cambia al editar, para no ver fotos viejas
     const light = properties.filter(Boolean).map((p) => ({
       ...p,
-      photos: (p.photos || []).map((photo, n) =>
-        String(photo).startsWith('data:')
-          ? `/api/properties?photo=${encodeURIComponent(p.id)}&n=${n}&v=${p.updatedAt || p.createdAt || 0}`
-          : photo),
+      photos: (p.photos || []).map((photo, n) => fotoUrl(p, photo, n)),
+      thumbs: (p.photos || []).map((photo, n) => fotoUrl(p, photo, n, true)),
     }));
     return new Response(JSON.stringify(light), {
       headers: { 'Content-Type': 'application/json', ...cors },
@@ -72,6 +80,17 @@ export default async (req) => {
     }
     const id = old?.id || (globalThis.crypto?.randomUUID?.() ?? 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2));
 
+    // fotos nuevas van a su almacén; si no hay, se conservan (y las antiguas se mueven ahí)
+    let photos = Array.isArray(body.photos) && body.photos.length ? await guardarFotos(id, body.photos) : [];
+    const replaced = photos.length > 0;
+    if (!replaced) {
+      photos = [];
+      for (const v of old?.photos || []) {
+        const moved = String(v).startsWith('data:image/jpeg') ? await guardarFotos(id, [v]) : [];
+        photos.push(moved[0] || v);
+      }
+    }
+
     const property = {
       id,
       title: String(body.title || '').slice(0, 120),
@@ -84,13 +103,13 @@ export default async (req) => {
       beds: Number(body.beds) || 0,
       baths: Number(body.baths) || 0,
       area: String(body.area || '').slice(0, 40),
-      // al editar, si no se suben fotos nuevas se conservan las anteriores
-      photos: Array.isArray(body.photos) && body.photos.length ? body.photos.slice(0, 6) : old?.photos || [],
+      photos,
       createdAt: old?.createdAt || Date.now(),
       updatedAt: Date.now(),
     };
 
     await store.setJSON(id, property);
+    if (replaced) await borrarFotos(old?.photos);
     return new Response(JSON.stringify(property), {
       status: old ? 200 : 201,
       headers: { 'Content-Type': 'application/json', ...cors },
@@ -112,7 +131,9 @@ export default async (req) => {
         headers: { 'Content-Type': 'application/json', ...cors },
       });
     }
+    const gone = await store.get(id, { type: 'json' });
     await store.delete(id);
+    await borrarFotos(gone?.photos);
     return new Response(JSON.stringify({ ok: true }), {
       headers: { 'Content-Type': 'application/json', ...cors },
     });

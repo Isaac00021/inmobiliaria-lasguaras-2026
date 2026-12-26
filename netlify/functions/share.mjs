@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { fotoUrl } from '../lib/fotos.mjs';
 
 // Página propia de cada propiedad: /p/<id>. La leen las personas, Google, WhatsApp y Facebook.
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -47,9 +48,7 @@ export default async (req, context) => {
   const title = `${status}${p.title} - ${price}`;
   const specs = [p.location, p.beds && `${p.beds} hab.`, p.baths && `${p.baths} baños`, p.area].filter(Boolean).join(' · ');
   const summary = [specs, String(p.description || '').replace(/\s+/g, ' ')].filter(Boolean).join('. ').slice(0, 200);
-  const v = p.updatedAt || p.createdAt || 0;
-  const photos = (p.photos || []).map((photo, n) =>
-    String(photo).startsWith('data:') ? `${origin}/api/properties?photo=${encodeURIComponent(p.id)}&n=${n}&v=${v}` : String(photo));
+  const photos = (p.photos || []).map((photo, n) => new URL(fotoUrl(p, photo, n), origin).href);
   const image = photos[0] || `${origin}/portada.jpg`;
   const url = `${origin}/p/${encodeURIComponent(p.id)}`;
   const home = `/?p=${encodeURIComponent(p.id)}`;
@@ -80,6 +79,7 @@ ${photos.map((src, i) => `<img class="foto" src="${esc(src)}" alt="${esc(`${p.ti
 <p class="desc">${esc(p.description)}</p>
 <div class="botones">
   ${sold ? '<a class="principal" href="/#propiedades">Ver otras propiedades</a>' : `<a class="principal" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola, me interesa la propiedad: ${p.title} ${url}`)}" target="_blank" rel="noopener">💬 Consultar por WhatsApp</a>
+  <a href="${esc(home + '&visita=1')}">📅 Agendar visita</a>
   <a href="${esc(home)}">Chat en vivo y calculadora</a>`}
 </div>
 <script>

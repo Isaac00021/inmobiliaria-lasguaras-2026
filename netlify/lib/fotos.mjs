@@ -1,0 +1,39 @@
+// Las fotos viven aparte de los datos de cada propiedad, para que el catálogo pese poco.
+// En la propiedad queda "foto:<clave>"; las publicadas antes siguen como "data:..." hasta que se editen.
+import { getStore } from '@netlify/blobs';
+
+export const fotoStore = () => getStore({ name: 'fotos', consistency: 'strong' });
+const DATA = /^data:image\/jpeg;base64,(.+)$/;
+
+export function fotoUrl(p, photo, n, mini = false) {
+  const value = String(photo);
+  if (value.startsWith('foto:')) return `/api/properties?img=${encodeURIComponent(value.slice(5))}${mini ? '&m=1' : ''}`;
+  if (value.startsWith('data:')) return `/api/properties?photo=${encodeURIComponent(p.id)}&n=${n}&v=${p.updatedAt || p.createdAt || 0}`;
+  return value;
+}
+
+async function guardar(id, full, thumb) {
+  const big = DATA.exec(String(full || ''));
+  if (!big) return null;
+  const small = DATA.exec(String(thumb || '')) || big;
+  const key = `${id}/${crypto.randomUUID()}`;
+  await fotoStore().set(key, new Blob([Buffer.from(big[1], 'base64')]));
+  await fotoStore().set(`${key}-m`, new Blob([Buffer.from(small[1], 'base64')]));
+  return `foto:${key}`;
+}
+
+export async function guardarFotos(id, photos) {
+  const saved = [];
+  for (const p of photos.slice(0, 6)) {
+    const ref = typeof p === 'string' ? await guardar(id, p) : await guardar(id, p?.full, p?.thumb);
+    if (ref) saved.push(ref);
+  }
+  return saved;
+}
+
+export async function borrarFotos(photos = []) {
+  for (const ref of photos.filter((v) => String(v).startsWith('foto:'))) {
+    await fotoStore().delete(ref.slice(5));
+    await fotoStore().delete(`${ref.slice(5)}-m`);
+  }
+}

@@ -269,7 +269,7 @@
       const item = el('button', { type:'button', className:'chat-item' + (c.unread ? ' unread' : '') },
         el('b', {}, c.name, el('small', { textContent: when(c.lastAt) })),
         el('span', { textContent: (c.lastFrom === 'admin' ? 'Vos: ' : c.lastFrom === 'ai' ? 'IA: ' : '') + c.lastText }));
-      if(c.needsHuman) item.append(el('em', { textContent: c.form ? '📋 Formulario de contacto' : '🙋 Pide un asesor' }));
+      if(c.needsHuman) item.append(el('em', { textContent: c.visit ? '📅 Pide una visita' : c.form ? '📋 Formulario de contacto' : '🙋 Pide un asesor' }));
       item.addEventListener('click', () => {
         convId = c.id;
         convName = c.name;
@@ -280,8 +280,20 @@
         render();
         schedule(0);
       });
-      return item;
+      const pick = el('select', { className:'chat-estado' },
+        ...[['nuevo','🔵 Nuevo'],['contactado','🟡 Contactado'],['visita','🟣 En visita'],['cerrado','✅ Cerrado']]
+          .map(([value, textContent]) => el('option', { value, textContent })));
+      pick.value = c.estado || 'nuevo';
+      pick.setAttribute('aria-label', 'Estado de ' + c.name);
+      pick.addEventListener('change', () => {
+        api('', { method:'PATCH', body: JSON.stringify({ conv: c.id, estado: pick.value }) })
+          .then(() => { c.estado = pick.value; })
+          .catch(() => { pick.value = c.estado || 'nuevo'; showToast('No se pudo cambiar el estado'); });
+      });
+      return el('div', { className:'chat-row' }, item, pick);
     });
+    // no repintar mientras se está eligiendo un estado
+    if(document.activeElement?.classList.contains('chat-estado')) return;
     // la app de Android (WebView) no permite descargar archivos, así que ahí no se muestra
     if(items.length && !/; wv\)/.test(navigator.userAgent)){
       const backup = el('button', { type:'button', className:'chat-backup', textContent:'⬇️ Descargar respaldo' });
