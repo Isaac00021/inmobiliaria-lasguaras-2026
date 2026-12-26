@@ -119,6 +119,22 @@ export default async (req) => {
       if ((await store.get(key, { type: 'json' })) === c.id) await store.delete(key);
     };
 
+    // Borrar solo la visita: el cliente y sus mensajes se conservan
+    if (body.borrarVisita === true) {
+      if (!ID_RE.test(id)) return json({ error: 'Datos no válidos' }, 400);
+      const conv = await store.get(`c/${id}`, { type: 'json' });
+      if (!conv) return json({ error: 'La conversación no existe' }, 404);
+      if (!conv.visit) return json({ ok: true });
+      await free(conv);
+      const { visit, ...rest } = conv;
+      // si solo esperaba respuesta por la visita, deja de estar pendiente
+      const onlyVisit = String(conv.lastText || '').startsWith('📅');
+      await store.setJSON(`c/${id}`, { ...rest, ...(conv.estado === 'visita' ? { estado: 'contactado' } : {}), ...(onlyVisit ? { needsHuman: false } : {}), visitaAt: Date.now() });
+      await avisarAgenda();
+      if (conv.app) await avisarCliente(id); // para que se quite su recordatorio
+      return json({ ok: true });
+    }
+
     // Confirmar una visita o proponer otra hora
     if (body.visit) {
       const { date = '', time = '', confirmada } = body.visit;

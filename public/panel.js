@@ -61,7 +61,7 @@
         ${tile(week, 'Contactos nuevos en 7 días')}
       </div>
       <section><h4>Esperan tu respuesta</h4>${waiting.length ? waiting.map(c => `<div class="pa-row"><span><b>${esc(c.name)}</b><small>${esc(c.lastText)}</small></span>${whatsapp(c)}</div>`).join('') : empty('Estás al día.')}</section>
-      <section><h4>Visitas</h4>${visits.length ? visits.map((c, i) => `<div class="pa-row"><span><b>${short(c.visit.date)} ${esc(c.visit.time)} · ${esc(c.name)}</b><small>${c.visit.confirmada ? '✅ Confirmada' : '⏳ Sin confirmar'}</small></span><button type="button" class="btn btn-outline-dark btn-sm" data-visit="${i}">Responder</button>${whatsapp(c)}</div>`).join('') : empty('No hay visitas próximas.')}</section>
+      <section><h4>Visitas</h4>${visits.length ? visits.map((c, i) => `<div class="pa-row"><span><b>${short(c.visit.date)} ${esc(c.visit.time)} · ${esc(c.name)}</b><small>${c.visit.confirmada ? '✅ Confirmada' : '⏳ Sin confirmar'}</small></span><button type="button" class="btn btn-outline-dark btn-sm" data-visit="${i}">Responder</button><button type="button" class="btn btn-outline-dark btn-sm" data-borrar="${i}">Borrar</button>${whatsapp(c)}</div>`).join('') : empty('No hay visitas próximas.')}</section>
       <section><h4>Contactos nuevos por día</h4>
         <div class="pa-chart">${perDay.map((n, i) => `<button type="button" title="${short(days[i])}: ${n}" aria-label="${short(days[i])}: ${n}" data-day="${short(days[i])}: ${n} ${n === 1 ? 'contacto' : 'contactos'}"><em>${n || ''}</em><i style="height:${n / max * 100}px"></i></button>`).join('')}</div>
         <div class="pa-axis"><span>${short(days[0])}</span><span>Hoy</span></div>
@@ -75,6 +75,8 @@
 
     view.querySelectorAll('[data-visit]').forEach(b => b.onclick = () =>
       document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c: visits[b.dataset.visit], api } })));
+    view.querySelectorAll('[data-borrar]').forEach(b => b.onclick = () =>
+      document.dispatchEvent(new CustomEvent('borrar-visita', { detail:{ c: visits[b.dataset.borrar], api, done: load } })));
     view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => view.querySelector('.pa-picked').textContent = b.dataset.day);
   }
 
@@ -166,6 +168,8 @@
     view.hidden = false;
     load();
   };
+  // si se borra una visita desde la agenda, el panel se actualiza
+  document.addEventListener('visitas-cambiaron', () => { if(!view.hidden) load(); });
   // si se cierra la sesión, el panel se cierra
   document.addEventListener('admin-mode', e => { if(!e.detail){ view.hidden = true; giveBack(); view.innerHTML = ''; } });
 })();

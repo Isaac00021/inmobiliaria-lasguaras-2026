@@ -187,6 +187,17 @@
     });
   });
 
+  // borrar una visita, desde la agenda o desde el panel
+  document.addEventListener('borrar-visita', async e => {
+    const { c, api, done } = e.detail;
+    if(!confirm(`¿Borrar la visita de ${c.name}? El cliente y sus mensajes se conservan.`)) return;
+    try{ await api('', { method:'PATCH', body: JSON.stringify({ conv: c.id, borrarVisita: true }) }); }
+    catch(err){ return showToast(err.message); }
+    window.LasGuarasApp?.actualizarAgenda?.();
+    showToast('Visita borrada');
+    done();
+  });
+
   const adminBar = document.getElementById('adminBar');
 
   // agenda de visitas del administrador
@@ -218,7 +229,7 @@
     try{ chats = await api('?list'); }catch(e){ return showToast('No se pudo cargar la agenda'); }
     window.LasGuarasApp?.actualizarAgenda?.();
     const now = new Date(), today = iso(now), tomorrow = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-    const all = chats.filter(c => c.visit && c.estado !== 'cerrado').sort((a, b) => (a.visit.date + a.visit.time).localeCompare(b.visit.date + b.visit.time));
+    let all = chats.filter(c => c.visit && c.estado !== 'cerrado').sort((a, b) => (a.visit.date + a.visit.time).localeCompare(b.visit.date + b.visit.time));
     let month = new Date(now.getFullYear(), now.getMonth(), 1), selected = today;
     const card = c => {
       const d = c.visit.date;
@@ -226,6 +237,7 @@
       const text = `Hola ${c.name}, le saluda Inmobiliaria Las Guaras. Le recordamos su visita ${when} a las ${ampm(c.visit.time)}. ¿Nos confirma su asistencia?`;
       return `<div class="cal-cita"><p><b>${ampm(c.visit.time)}</b> ${esc(c.name)} ${esc(c.phone || '')} ${c.visit.confirmada ? '✅' : '⏳ sin confirmar'}</p>
         <div class="redes"><button type="button" class="btn btn-outline-dark btn-sm" data-resp="${esc(c.id)}">Responder</button>
+        <button type="button" class="btn btn-outline-dark btn-sm" data-borrar="${esc(c.id)}">Borrar visita</button>
         ${c.visit.confirmada && d >= today ? `<a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="${esc(waLink(c.phone, text))}">Recordar por WhatsApp</a>` : ''}
         <a class="btn btn-gold btn-sm" target="_blank" rel="noopener" href="${esc(calendar(c))}">Agregar a calendario</a></div></div>`;
     };
@@ -249,6 +261,14 @@
         ${soon.length && selected !== tomorrow ? `<h4 class="cal-titulo">Para recordar: visitas de mañana</h4>${soon.map(card).join('')}` : ''}`);
       box.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { month = new Date(month.getFullYear(), month.getMonth() + Number(b.dataset.move), 1); selected = iso(month); paint(); });
       box.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { selected = b.dataset.day; paint(); });
+      box.querySelectorAll('[data-borrar]').forEach(b => b.onclick = () => {
+        const c = all.find(x => x.id === b.dataset.borrar);
+        document.dispatchEvent(new CustomEvent('borrar-visita', { detail:{ c, api, done: () => {
+          all = all.filter(x => x !== c);
+          paint();
+          document.dispatchEvent(new Event('visitas-cambiaron'));
+        } } }));
+      });
       box.querySelectorAll('[data-resp]').forEach(b => b.onclick = () =>
         document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c: all.find(c => c.id === b.dataset.resp), api } })));
     };
