@@ -592,10 +592,10 @@
         <label for="fPrice">Presupuesto máx.</label>
         <select id="fPrice">
           <option value="">Cualquier precio</option>
-          <option value="80000">Hasta L. 2,000,000</option>
-          <option value="150000">Hasta L. 4,000,000</option>
-          <option value="300000">Hasta L. 8,000,000</option>
-          <option value="999999">Más de L. 8,000,000</option>
+          <option value="0-2000000">Hasta L. 2,000,000</option>
+          <option value="0-4000000">Hasta L. 4,000,000</option>
+          <option value="0-8000000">Hasta L. 8,000,000</option>
+          <option value="8000000-">Más de L. 8,000,000</option>
         </select>
       </div>
       <button class="btn btn-primary" id="searchBtn">🔍 Buscar</button>
@@ -920,9 +920,9 @@
           <div><b>Horario</b><span>Lunes a sábado, 8:00 am – 6:00 pm</span></div>
         </div>
         <div class="social-row">
-          <a href="#" aria-label="Facebook">📘</a>
-          <a href="#" aria-label="Instagram">📷</a>
-          <a href="#" aria-label="TikTok">🎵</a>
+          <a data-red="facebook" target="_blank" rel="noopener" aria-label="Facebook" hidden>📘</a>
+          <a data-red="instagram" target="_blank" rel="noopener" aria-label="Instagram" hidden>📷</a>
+          <a data-red="tiktok" target="_blank" rel="noopener" aria-label="TikTok" hidden>🎵</a>
         </div>
       </div>
 
@@ -1327,6 +1327,7 @@ loginBtn.addEventListener('click', ()=>{
   if(adminMode){
     adminMode = false;
     sessionStorage.removeItem('adminPass');
+    window.LasGuarasApp?.borrarSesion();
     setAdminUI();
     renderProps(currentTypeFilter);
     showToast('Sesión de administrador cerrada');
@@ -1351,6 +1352,7 @@ loginForm.addEventListener('submit', async (e)=>{
       document.getElementById('loginCodeGroup').hidden = true;
       adminMode = true;
       sessionStorage.setItem('adminPass', password);
+      window.LasGuarasApp?.guardarSesion(password, deviceToken());
       setAdminUI();
       renderProps(currentTypeFilter);
       loginOverlay.classList.remove('open');
@@ -1404,14 +1406,26 @@ document.getElementById('devicesBtn').addEventListener('click', ()=>{
   if(devicesList.hidden) showDevices(); else devicesList.hidden = true;
 });
 
-/* si ya había una sesión guardada en este navegador, la restauramos */
+/* si ya había una sesión guardada, la restauramos.
+   En la app de Android se guarda cifrada en el teléfono, así no se pierde al cerrarla. */
 (function restoreSession(){
-  const saved = sessionStorage.getItem('adminPass');
-  if(saved){
-    fetch(`${API_BASE}/login`, { method:'POST', headers:{'Content-Type':'application/json', 'x-device-token': deviceToken()}, body: JSON.stringify({password:saved}) })
-      .then(r=>r.json()).then(d=>{ if(d.ok){ adminMode = true; setAdminUI(); renderProps(currentTypeFilter); } })
-      .catch(()=>{});
-  }
+  const saved = sessionStorage.getItem('adminPass') || window.LasGuarasApp?.leerClave();
+  if(!saved) return;
+  sessionStorage.setItem('adminPass', saved);
+  fetch(`${API_BASE}/login`, { method:'POST', headers:{'Content-Type':'application/json', 'x-device-token': deviceToken()}, body: JSON.stringify({password:saved}) })
+    .then(async r=>{
+      const d = await r.json();
+      if(d.ok){
+        adminMode = true;
+        window.LasGuarasApp?.guardarSesion(saved, deviceToken());
+        setAdminUI();
+        renderProps(currentTypeFilter);
+      } else if(r.status === 401){   // cambió la contraseña o se quitó el dispositivo
+        sessionStorage.removeItem('adminPass');
+        window.LasGuarasApp?.borrarSesion();
+      }
+    })
+    .catch(()=>{});
 })();
 
 /* ==================================================================
@@ -1675,10 +1689,13 @@ document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') closeModal();
 /* ==================================================================
    SEARCH
 ================================================================== */
+/* sin tildes ni mayúsculas, para comparar ubicaciones */
+const plano = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 document.getElementById('searchBtn').addEventListener('click', ()=>{
   const loc = document.getElementById('fLocation').value;
   const type = document.getElementById('fType').value;
-  const maxPrice = document.getElementById('fPrice').value;
+  const price = document.getElementById('fPrice').value;
 
   document.querySelectorAll('.filter-tabs button').forEach(b=>b.classList.remove('active'));
   const matchBtn = document.querySelector(`.filter-tabs button[data-filter="${type||'todas'}"]`);
@@ -1687,9 +1704,12 @@ document.getElementById('searchBtn').addEventListener('click', ()=>{
   propGrid.innerHTML = '';
   let list = PROPERTIES.filter(p=>{
     let ok = visible(p);
-    if(loc) ok = ok && (p.location === loc);
+    if(loc) ok = ok && plano(p.location).includes(plano(loc));
     if(type) ok = ok && p.type === type;
-    if(maxPrice) ok = ok && p.price <= Number(maxPrice);
+    if(price){
+      const [min, max] = price.split('-').map(Number);   // max vacío: sin tope
+      ok = ok && p.price > 0 && (min ? p.price > min : true) && (max ? p.price <= max : true);
+    }
     return ok;
   });
   if(list.length === 0){
@@ -1977,6 +1997,18 @@ function setInvalid(id, invalid){
   const grp = document.getElementById(id);
   grp.classList.toggle('invalid', invalid);
 }
+
+/* Redes sociales: pegá entre las comillas el enlace de cada página.
+   El ícono solo aparece si tiene enlace. */
+const REDES = {
+  facebook: '',
+  instagram: '',
+  tiktok: ''
+};
+document.querySelectorAll('[data-red]').forEach(a=>{
+  const url = REDES[a.dataset.red];
+  if(url){ a.href = url; a.hidden = false; }
+});
 
 /* Números de WhatsApp del negocio. Cambiar aquí si algún número cambia. */
 const WHATSAPP_NUMBERS = {

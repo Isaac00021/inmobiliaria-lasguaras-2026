@@ -60,4 +60,4 @@
   .chat-form textarea{ height:44px; }
 }
 
-.apk-btn[hidden]{ display:none; }
+.apk-btn[hidden], .social-row a[hidden]{ display:none; }

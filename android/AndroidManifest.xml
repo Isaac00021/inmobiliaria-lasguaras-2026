@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.lasguaras.app" android:versionCode="5" android:versionName="1.4">
+  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <!-- Avisos al instante: conexión abierta en segundo plano -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+  <application android:label="Las Guaras" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:usesCleartextTraffic="false" android:allowBackup="false">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <!-- Enlace propio de la app: no depende de permisos ni de verificación -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="lasguaras"/>
+      </intent-filter>
+      <!-- La portada (aviso de ntfy) y los enlaces compartidos /p/... abren la app -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="inmobiliarialasguaras.netlify.app" android:path="/"/>
+        <data android:scheme="https" android:host="inmobiliarialasguaras.netlify.app" android:pathPrefix="/p/"/>
+      </intent-filter>
+    </activity>
+    <service android:name=".Avisos" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    <!-- Con targetSdk 35 o más, Android limita "dataSync" a 6 horas: revisar antes de subirlo -->
+    <service android:name=".Escucha" android:exported="false" android:foregroundServiceType="dataSync"/>
+    <receiver android:name=".AlEncender" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

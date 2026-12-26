@@ -44,6 +44,12 @@ export default async (req) => {
   const keysOf = async (prefix) => (await store.list({ prefix })).blobs.map((b) => b.key);
 
   if (req.method === 'GET') {
+    // Canal de avisos de ntfy, para que la app del administrador lo escuche
+    if (url.searchParams.has('canal')) {
+      if (!isAdmin) return json({ error: 'No autorizado' }, 401);
+      return json({ canal: (process.env.NTFY_TEMA || '').trim() });
+    }
+
     // Bandeja de entrada del administrador
     if (url.searchParams.has('list')) {
       if (!isAdmin) return json({ error: 'No autorizado' }, 401);
