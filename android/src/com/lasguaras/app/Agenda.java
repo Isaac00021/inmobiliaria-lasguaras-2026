@@ -1,8 +1,6 @@
 package com.lasguaras.app;
 
 import android.app.AlarmManager;
-import android.app.Notification;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -48,7 +46,10 @@ public class Agenda extends BroadcastReceiver {
             JSONObject v = conv.optJSONObject("visit");
             if (v == null || !v.optBoolean("confirmada") || "cerrado".equals(conv.optString("estado"))) continue;
             String hora = v.optString("time");
-            long cuando = formato.parse(v.optString("date") + " " + hora).getTime();
+            String fecha = v.optString("date");
+            java.util.Date inicio = formato.parse(fecha + " " + hora, new java.text.ParsePosition(0));
+            if (inicio == null) continue; // una fecha mal escrita no debe dejar sin avisos a las demás
+            long cuando = inicio.getTime();
             long[] antes = { 24 * HORA, HORA };
             String[] textos = { "Tenés una visita mañana a las " + hora, "Tenés una visita en una hora (" + hora + ")" };
             for (int k = 0; k < 2; k++) {
@@ -60,10 +61,12 @@ public class Agenda extends BroadcastReceiver {
                 long suena = cuando - antes[k];
                 String texto = textos[k];
                 if (suena <= ahora) {
-                    if (k == 0) continue;
-                    // confirmada o revisada con menos de una hora: se avisa ya
+                    // confirmada con poca anticipación: se avisa ya, una sola vez
+                    if (k == 0 && cuando - ahora <= HORA) continue;
                     suena = ahora + 3000;
-                    texto = "Tenés una visita pronto, a las " + hora;
+                    texto = k == 0
+                        ? "Visita confirmada: " + fecha.substring(8) + "/" + fecha.substring(5, 7) + " a las " + hora
+                        : "Tenés una visita pronto, a las " + hora;
                 }
                 poner(am, suena, alarma(c, clave, texto));
             }
@@ -87,20 +90,14 @@ public class Agenda extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         if (Sesion.clave(c).length() == 0) return;
         try {
-            Notification.Builder aviso = Avisos.base(c, "visitas", "Recordatorios de visitas", 4);
-            aviso.setSmallIcon(Avisos.icono(c, "ic_aviso"))
-                .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), Avisos.icono(c, "logo_aviso")))
-                .setColor(0xFFE4231C)
-                .setContentTitle("Las Guaras: recordatorio de visita")
-                .setContentText(intent.getStringExtra("texto"))
-                .setAutoCancel(true)
-                .setPriority(Notification.PRIORITY_HIGH)
-                .setDefaults(Notification.DEFAULT_ALL);
-            ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE))
-                .notify(intent.getDataString().hashCode(), aviso.build());
+            mostrar(c, intent.getDataString().hashCode(), intent.getStringExtra("texto"));
             Sesion.prefs(c).edit().putBoolean("visto:" + intent.getData().getSchemeSpecificPart(), true).apply();
         } catch (Exception e) {
             android.util.Log.w("LasGuaras", "No se pudo mostrar el recordatorio", e);
         }
+    }
+
+    static void mostrar(Context c, int numero, String texto) throws Exception {
+        Avisos.mostrar(c, numero, "visitas", "Recordatorios de visitas", "Las Guaras: recordatorio de visita", texto);
     }
 }

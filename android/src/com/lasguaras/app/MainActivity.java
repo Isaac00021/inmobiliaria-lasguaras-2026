@@ -143,13 +143,14 @@ public class MainActivity extends Activity {
                     pedirPermisoDeAvisos();
                     Escucha.iniciar(MainActivity.this);
                     pedirSinAhorroDeBateria();
+                    Avisos.sincronizar(MainActivity.this);
                 }
             });
         }
 
         @JavascriptInterface
         public void actualizarAgenda() {
-            Avisos.revisarYa(MainActivity.this);
+            Avisos.sincronizar(MainActivity.this);
         }
 
         @JavascriptInterface
@@ -158,7 +159,8 @@ public class MainActivity extends Activity {
                 @Override public void run() {
                     pedirPermisoDeAvisos();
                     try {
-                        Avisos.notificar(MainActivity.this, "Prueba: las notificaciones funcionan");
+                        Avisos.notificarTipo(MainActivity.this, "chat", "Prueba: las notificaciones funcionan");
+                        Agenda.mostrar(MainActivity.this, 6, "Prueba: los recordatorios de visitas funcionan");
                     } catch (Exception e) {
                         Toast.makeText(MainActivity.this, "No se pudo mostrar el aviso", Toast.LENGTH_LONG).show();
                     }

@@ -46,7 +46,7 @@ export default async (req) => {
     createdAt: at, lastAt: at, lastClientAt: at, lastFrom: 'client', lastText: (visit ? `📅 Visita ${when}. ${msg}` : `📋 ${interest}: ${msg}`).slice(0, 80),
   });
 
-  await avisarTelefono(new URL(req.url).origin);
+  await avisarTelefono(new URL(req.url).origin, visit ? 'visita' : 'contacto');
   return json({ ok: true }, 201);
 };
 

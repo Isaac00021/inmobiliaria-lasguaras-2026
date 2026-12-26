@@ -3,11 +3,13 @@ package com.lasguaras.app;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -86,19 +88,23 @@ public class Escucha extends Service {
 
     private void escuchar() {
         String canal = null;
+        String agenda = "";
         long espera = 5000;
         while (activo) {
             try {
                 if (canal == null) {
-                    canal = pedirCanal();
-                    if (canal == null || canal.length() == 0) { // sin sesión o sin NTFY_TEMA
+                    JSONObject canales = pedirCanal();
+                    if (canales == null || canales.getString("canal").length() == 0) { // sin sesión o sin NTFY_TEMA
                         stopSelf();
                         return;
                     }
+                    canal = canales.getString("canal");
+                    agenda = canales.optString("agenda");
                 }
                 // "since" recupera lo que llegó mientras no había conexión
                 String desde = Sesion.prefs(this).getString("ultimoId", "");
-                String url = "https://ntfy.sh/" + Uri.encode(canal) + "/json"
+                String url = "https://ntfy.sh/" + Uri.encode(canal)
+                    + (agenda.length() > 0 ? "," + Uri.encode(agenda) : "") + "/json"
                     + (desde.length() > 0 ? "?since=" + Uri.encode(desde) : "");
                 HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
                 conexion = http;
@@ -108,10 +114,11 @@ public class Escucha extends Service {
                     if (http.getResponseCode() != 200) throw new Exception("ntfy " + http.getResponseCode());
                     BufferedReader lector = new BufferedReader(new InputStreamReader(http.getInputStream(), "UTF-8"));
                     String linea;
+                    Avisos.sincronizar(this); // al conectar: pone al día las visitas
                     while (activo && (linea = lector.readLine()) != null) {
                         espera = 5000;
                         JSONObject evento = new JSONObject(linea);
-                        if ("message".equals(evento.optString("event"))) recibir(evento.optString("id"));
+                        if ("message".equals(evento.optString("event"))) recibir(evento, agenda);
                     }
                 } finally {
                     http.disconnect();
@@ -124,24 +131,28 @@ public class Escucha extends Service {
             } catch (InterruptedException e) {
                 return;
             }
-            espera = Math.min(espera * 2, 5 * 60000L);
+            espera = Math.min(espera * 2, 60000L);
         }
     }
 
-    // El aviso no lleva datos del cliente, y su contenido no se usa: solo dispara la notificación
-    private void recibir(String id) throws Exception {
+    // El aviso no lleva datos del cliente: solo se mira de qué tipo es
+    private void recibir(JSONObject evento, String agenda) throws Exception {
         if (!activo) return;
-        PowerManager energia = (PowerManager) getSystemService(POWER_SERVICE);
-        energia.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lasguaras:aviso").acquire(5000);
-        Avisos.notificar(this, "Tocá para contestarle en el chat");
-        Sesion.prefs(this).edit()
-            .putString("ultimoId", id)
-            .putLong("avisado", System.currentTimeMillis()) // para que la revisión de 15 min no lo repita
-            .apply();
+        SharedPreferences.Editor guardar = Sesion.prefs(this).edit().putString("ultimoId", evento.optString("id"));
+        if (!agenda.equals(evento.optString("topic"))) {
+            PowerManager energia = (PowerManager) getSystemService(POWER_SERVICE);
+            energia.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lasguaras:aviso").acquire(5000);
+            JSONArray etiquetas = evento.optJSONArray("tags");
+            Avisos.notificarTipo(this, etiquetas == null ? "chat" : etiquetas.optString(0), null);
+            // para que la revisión no lo repita
+            guardar.putLong("avisado", System.currentTimeMillis());
+        }
+        guardar.apply();
+        Avisos.sincronizar(this);
     }
 
-    /** null o "" si ya no hay sesión o no hay canal; lanza si no hay conexión. */
-    private String pedirCanal() throws Exception {
+    /** null si ya no hay sesión; lanza si no hay conexión. */
+    private JSONObject pedirCanal() throws Exception {
         String clave = Sesion.clave(this);
         if (clave.length() == 0) return null;
         HttpURLConnection http = (HttpURLConnection) new URL(API).openConnection();
@@ -155,7 +166,9 @@ public class Escucha extends Service {
             if (estado != 200) throw new Exception("canal " + estado);
             BufferedReader lector = new BufferedReader(new InputStreamReader(http.getInputStream(), "UTF-8"));
             // si la web aún no está actualizada, la respuesta no es este objeto y se reintenta después
-            return new JSONObject(lector.readLine()).getString("canal");
+            JSONObject canales = new JSONObject(lector.readLine());
+            canales.getString("canal");
+            return canales;
         } finally {
             http.disconnect();
         }

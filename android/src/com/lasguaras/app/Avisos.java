@@ -11,6 +11,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.PowerManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -21,8 +22,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Notificaciones propias: cada 15 minutos (el mínimo que permite Android) revisa si hay
- * clientes esperando respuesta. Solo funciona con la sesión de administrador iniciada.
+ * Notificaciones propias. Lo instantáneo llega por Escucha; esto revisa además cada 15 minutos
+ * (el mínimo que permite Android) como respaldo. Solo funciona con la sesión de administrador iniciada.
  */
 public class Avisos extends JobService {
     private static final int TRABAJO = 1;
@@ -40,27 +41,18 @@ public class Avisos extends JobService {
             .build());
     }
 
-    // revisa de inmediato, por ejemplo al confirmar una visita
-    static void revisarYa(Context c) {
-        ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).schedule(
-            new JobInfo.Builder(3, new ComponentName(c, Avisos.class)).setOverrideDeadline(1000).build());
-    }
-
     static void cancelar(Context c) {
         Agenda.cancelar(c);
         ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(TRABAJO);
-        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(TRABAJO);
+        NotificationManager avisos = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        for (int numero : new int[] { TRABAJO, 4, 5 }) avisos.cancel(numero);
     }
 
     @Override
     public boolean onStartJob(final JobParameters params) {
         new Thread(new Runnable() {
             @Override public void run() {
-                try {
-                    revisar();
-                } catch (Exception e) {
-                    // sin conexión o respuesta rara: se revisa en la siguiente vuelta
-                }
+                revisarSinFallar(Avisos.this);
                 jobFinished(params, false);
             }
         }).start();
@@ -72,22 +64,45 @@ public class Avisos extends JobService {
         return false;
     }
 
-    private void revisar() throws Exception {
-        String clave = Sesion.clave(this);
+    // revisa ya mismo, sin esperar a que Android le dé turno a un trabajo
+    static void sincronizar(Context contexto) {
+        final Context c = contexto.getApplicationContext();
+        final PowerManager.WakeLock despierto = ((PowerManager) c.getSystemService(Context.POWER_SERVICE))
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lasguaras:agenda");
+        despierto.acquire(60000);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                revisarSinFallar(c);
+                if (despierto.isHeld()) despierto.release();
+            }
+        }).start();
+    }
+
+    // de a una, para que dos revisiones no se pisen las alarmas
+    private static synchronized void revisarSinFallar(Context c) {
+        try {
+            revisar(c);
+        } catch (Exception e) {
+            // sin conexión o respuesta rara: se revisa en la siguiente vuelta
+        }
+    }
+
+    private static void revisar(Context c) throws Exception {
+        String clave = Sesion.clave(c);
         if (clave.length() == 0) return;
-        Escucha.iniciar(this); // por si el teléfono había cerrado la escucha
+        Escucha.iniciar(c); // por si el teléfono había cerrado la escucha
 
         HttpURLConnection http = (HttpURLConnection) new URL(CHAT).openConnection();
         http.setConnectTimeout(15000);
         http.setReadTimeout(30000);
         http.setRequestProperty("x-admin-password", clave);
-        http.setRequestProperty("x-device-token", Sesion.prefs(this).getString("dispositivo", ""));
+        http.setRequestProperty("x-device-token", Sesion.prefs(c).getString("dispositivo", ""));
         try {
             int estado = http.getResponseCode();
             if (estado == 401) { // cambió la contraseña o se quitó este teléfono
-                Sesion.borrar(this);
-                cancelar(this);
-                Escucha.detener(this);
+                Sesion.borrar(c);
+                cancelar(c);
+                Escucha.detener(c);
                 return;
             }
             if (estado != 200) return;
@@ -99,29 +114,31 @@ public class Avisos extends JobService {
             in.close();
 
             JSONArray lista = new JSONArray(bytes.toString("UTF-8"));
-            Agenda.programar(this, lista);
-            long avisado = Sesion.prefs(this).getLong("avisado", 0);
+            Agenda.programar(c, lista);
+            long avisado = Sesion.prefs(c).getLong("avisado", 0);
             long ultimo = avisado;
             int esperando = 0;
+            String tipo = "chat";
             for (int i = 0; i < lista.length(); i++) {
-                JSONObject c = lista.getJSONObject(i);
-                boolean paraAsesor = c.optBoolean("needsHuman") || !"ai".equals(c.optString("mode"));
-                if (!c.optBoolean("unread") || !paraAsesor) continue;
+                JSONObject conv = lista.getJSONObject(i);
+                boolean paraAsesor = conv.optBoolean("needsHuman") || !"ai".equals(conv.optString("mode"));
+                if (!conv.optBoolean("unread") || !paraAsesor) continue;
                 esperando++;
-                ultimo = Math.max(ultimo, c.optLong("lastClientAt"));
+                long llego = conv.optLong("lastClientAt");
+                if (llego > ultimo) {
+                    ultimo = llego;
+                    JSONObject visita = conv.optJSONObject("visit");
+                    tipo = visita != null && !visita.optBoolean("confirmada") ? "visita"
+                        : conv.optBoolean("form") && visita == null ? "contacto" : "chat";
+                }
             }
             if (ultimo > avisado) {
-                notificar(esperando);
-                Sesion.prefs(this).edit().putLong("avisado", ultimo).apply();
+                notificarTipo(c, tipo, esperando == 1 ? "1 conversación sin leer" : esperando + " conversaciones sin leer");
+                Sesion.prefs(c).edit().putLong("avisado", ultimo).apply();
             }
         } finally {
             http.disconnect();
         }
-    }
-
-    // El aviso no lleva nombres ni mensajes: se puede ver con la pantalla bloqueada
-    private void notificar(int esperando) throws Exception {
-        notificar(this, esperando == 1 ? "1 conversación sin leer" : esperando + " conversaciones sin leer");
     }
 
     static Notification.Builder base(Context c, String id, String nombre, int importancia) throws Exception {
@@ -146,17 +163,32 @@ public class Avisos extends JobService {
         return c.getResources().getIdentifier(nombre, "drawable", c.getPackageName());
     }
 
-    static void notificar(Context c, String texto) throws Exception {
-        NotificationManager manager = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        Notification.Builder aviso = base(c, CANAL, "Clientes esperando", 4);
+    /** Cada tipo tiene su título y su categoría en los ajustes de Android. */
+    static void notificarTipo(Context c, String tipo, String texto) throws Exception {
+        if ("visita".equals(tipo)) {
+            mostrar(c, 4, "solicitudes", "Solicitudes de visita", "Las Guaras: piden una visita",
+                "Tocá y entrá a la agenda para confirmarla");
+        } else if ("contacto".equals(tipo)) {
+            mostrar(c, 5, "formularios", "Formulario de contacto", "Las Guaras: nuevo formulario de contacto",
+                "Tocá para verlo");
+        } else {
+            mostrar(c, TRABAJO, CANAL, "Clientes esperando", "Las Guaras: un cliente espera respuesta",
+                texto != null ? texto : "Tocá para contestarle en el chat");
+        }
+    }
+
+    // El aviso no lleva nombres ni mensajes: se puede ver con la pantalla bloqueada
+    static void mostrar(Context c, int numero, String canal, String nombre, String titulo, String texto)
+            throws Exception {
+        Notification.Builder aviso = base(c, canal, nombre, 4);
         aviso.setSmallIcon(icono(c, "ic_aviso"))
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), icono(c, "logo_aviso")))
             .setColor(0xFFE4231C)
-            .setContentTitle("Las Guaras: un cliente espera respuesta")
+            .setContentTitle(titulo)
             .setContentText(texto)
             .setAutoCancel(true)
             .setPriority(Notification.PRIORITY_HIGH)
             .setDefaults(Notification.DEFAULT_ALL);
-        manager.notify(TRABAJO, aviso.build());
+        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(numero, aviso.build());
     }
 }

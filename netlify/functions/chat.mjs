@@ -1,7 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { esAdmin } from '../lib/admin.mjs';
 import { askAssistant, aiAvailable, HANDOFF_MARK } from '../lib/assistant.mjs';
-import { avisarTelefono } from '../lib/aviso.mjs';
+import { avisarTelefono, avisarAgenda, temaAvisos, temaAgenda } from '../lib/aviso.mjs';
 import { fueraDeHorario } from '../lib/horario.mjs';
 
 // Chat en vivo entre visitantes y administrador, guardado en Netlify Blobs.
@@ -26,7 +26,7 @@ const json = (data, status = 200) =>
   });
 
 const clean = (value, max) => String(value || '').trim().slice(0, max);
-const NOTIFY_EVERY = 10 * 60_000; // no más de un aviso cada 10 minutos por conversación
+const NOTIFY_EVERY = 60_000; // no más de un aviso por minuto por conversación
 
 // La IA contesta en modo 'ai', y también fuera de horario si el asesor todavía no ha respondido
 const aiAnswers = (conv) =>
@@ -47,7 +47,7 @@ export default async (req) => {
     // Canal de avisos de ntfy, para que la app del administrador lo escuche
     if (url.searchParams.has('canal')) {
       if (!isAdmin) return json({ error: 'No autorizado' }, 401);
-      return json({ canal: (process.env.NTFY_TEMA || '').trim() });
+      return json({ canal: temaAvisos(), agenda: temaAgenda() });
     }
 
     // Bandeja de entrada del administrador
@@ -122,6 +122,7 @@ export default async (req) => {
       await free(conv);
       if (confirmada) await store.setJSON(`v/${date}/${time}`, id);
       await store.setJSON(`c/${id}`, { ...conv, visit: { date, time, confirmada: Boolean(confirmada) }, estado: confirmada ? 'visita' : 'contactado', needsHuman: false });
+      await avisarAgenda();
       return json({ ok: true });
     }
 
@@ -133,6 +134,7 @@ export default async (req) => {
       if (conv.visit) conv.visit.confirmada = false;
     }
     await store.setJSON(`c/${id}`, { ...conv, estado: body.estado });
+    if (conv.visit) await avisarAgenda();
     return json({ ok: true });
   }
 
@@ -187,6 +189,18 @@ export default async (req) => {
     );
     let reply = null;
 
+    // Aviso al teléfono cuando un cliente queda esperando a un asesor
+    const avisarSiEspera = async () => {
+      if (isAdmin || !conv || conv.mode === 'ai') return;
+      const isNew = conv.needsHuman && !wasWaiting && !conv.notifiedAt;
+      if (!isNew && Date.now() - (conv.notifiedAt || 0) <= NOTIFY_EVERY) return;
+      if (!(await avisarTelefono(url.origin))) return;
+      conv = { ...conv, notifiedAt: Date.now() };
+      const fresh = await store.get(`c/${id}`, { type: 'json' });
+      if (fresh) await store.setJSON(`c/${id}`, { ...fresh, notifiedAt: conv.notifiedAt });
+    };
+    await avisarSiEspera(); // primero el aviso: la IA puede tardar varios segundos
+
     if (handoff) {
       const extra = aiAvailable() && fueraDeHorario() ? ' Mientras tanto, puedo seguir ayudándote.' : '';
       reply = await add('ai', HANDOFF_TEXT + extra);
@@ -211,16 +225,7 @@ export default async (req) => {
         });
       }
     }
-    // Aviso al teléfono cuando un cliente queda esperando a un asesor
-    if (!isAdmin && conv && conv.mode !== 'ai') {
-      const isNew = conv.needsHuman && !wasWaiting;
-      if (isNew || Date.now() - (conv.notifiedAt || 0) > NOTIFY_EVERY) {
-        if (await avisarTelefono(url.origin)) {
-          const fresh = await store.get(`c/${id}`, { type: 'json' });
-          if (fresh) await store.setJSON(`c/${id}`, { ...fresh, notifiedAt: Date.now() });
-        }
-      }
-    }
+    await avisarSiEspera(); // por si la IA acaba de pasarlo a un asesor
     return json({ conv: id, message, reply, mode: conv && aiAnswers(conv) ? 'ai' : 'human' }, 201);
   }
 
@@ -233,6 +238,7 @@ export default async (req) => {
     await store.delete(`c/${id}`);
     await store.delete(`r/${id}`);
     await Promise.all((await keysOf(`m/${id}/`)).map((k) => store.delete(k)));
+    if (gone?.visit) await avisarAgenda();
     return json({ ok: true });
   }
 
