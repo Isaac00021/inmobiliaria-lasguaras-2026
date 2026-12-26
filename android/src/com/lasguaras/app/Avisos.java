@@ -133,10 +133,17 @@ public class Avisos extends JobService {
         return aviso;
     }
 
+    // sin clase R en la compilación: el recurso se busca por nombre
+    static int icono(Context c, String nombre) {
+        return c.getResources().getIdentifier(nombre, "drawable", c.getPackageName());
+    }
+
     static void notificar(Context c, String texto) throws Exception {
         NotificationManager manager = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Notification.Builder aviso = base(c, CANAL, "Clientes esperando", 4);
-        aviso.setSmallIcon(android.R.drawable.stat_notify_chat)
+        aviso.setSmallIcon(icono(c, "ic_aviso"))
+            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), icono(c, "logo_aviso")))
+            .setColor(0xFFE4231C)
             .setContentTitle("Las Guaras: un cliente espera respuesta")
             .setContentText(texto)
             .setAutoCancel(true)

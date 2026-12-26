@@ -507,6 +507,36 @@
 <link rel="stylesheet" href="responsive.css">
 </head>
 <body>
+<!-- animación de entrada: solo en la app (o con ?intro=1 para probarla en el navegador) -->
+<script>
+(function(){
+  var test = /[?&]intro=1/.test(location.search);
+  try{ if(!test && (!window.LasGuarasApp || sessionStorage.getItem('intro'))) return; sessionStorage.setItem('intro','1'); }catch(e){ return; }
+  var el = document.createElement('div');
+  el.id = 'intro';
+  el.setAttribute('aria-hidden','true');
+  el.innerHTML = '<style>'
+    + '#intro{position:fixed;inset:0;z-index:99999;background:#fdfdfd;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s}'
+    + '#intro svg{width:min(62vw,280px);animation:ientra .7s cubic-bezier(.3,1.5,.5,1) both,isalta .5s 1.25s ease}'
+    + '#intro b,#intro i{font-style:normal;text-align:center;line-height:1.15;animation:isube .5s both}'
+    + '#intro b{font:800 clamp(24px,7vw,32px)/1.15 system-ui,sans-serif;color:#E4231C;margin-top:18px;animation-delay:.7s}'
+    + '#intro b small{display:block;font-size:.6em;color:#0B3D66;letter-spacing:4px}'
+    + '#intro i{font:800 15px system-ui,sans-serif;color:#fff;background:#0B3D66;border-radius:99px;padding:5px 18px;letter-spacing:5px;margin-top:14px;animation-delay:1s}'
+    + '#intro .cerrado{opacity:0;animation:iguino 1s 1.3s}#intro .abierto{animation:iabre 1s 1.3s}'
+    + '@keyframes ientra{from{opacity:0;transform:scale(.4) rotate(-8deg)}}@keyframes isube{from{opacity:0;transform:translateY(16px)}}'
+    + '@keyframes isalta{50%{transform:rotate(5deg) scale(1.05)}}@keyframes iguino{10%,55%{opacity:1}70%,100%{opacity:0}}@keyframes iabre{10%,55%{opacity:0}70%,100%{opacity:1}}'
+    + '@media (prefers-reduced-motion:reduce){#intro *{animation:none!important}}'
+    + '</style>'
+    + '<svg viewBox="200 20 592 790"><image href="/logo.jpg" width="992" height="1056"/>'
+    + '<g class="cerrado"><ellipse cx="531" cy="183" rx="14" ry="19" fill="#fff"/><path d="M517 185 Q531 170 546 184" fill="none" stroke="#111" stroke-width="7" stroke-linecap="round"/></g></svg>'
+    + '<b>Inmobiliaria<small>LAS GUARAS</small></b><i>APP</i>';
+  /* el texto del logo queda fuera: se recorta por debajo de la casa */
+  document.body.appendChild(el);
+  var done = function(){ el.style.opacity = 0; setTimeout(function(){ el.remove(); }, 400); };
+  el.onclick = done;
+  setTimeout(done, 3000);
+})();
+</script>
 
 <!-- ============ HEADER ============ -->
 <header id="siteHeader">

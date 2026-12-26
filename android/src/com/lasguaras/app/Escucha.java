@@ -54,7 +54,7 @@ public class Escucha extends Service {
         try {
             // Android exige una notificación fija mientras la conexión esté abierta
             startForeground(FIJA, Avisos.base(this, "escucha", "Conexión para avisos", 2)
-                .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+                .setSmallIcon(Avisos.icono(this, "ic_aviso"))
                 .setContentTitle("Las Guaras está esperando mensajes")
                 .setOngoing(true)
                 .build());
