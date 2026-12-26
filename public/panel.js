@@ -131,18 +131,33 @@
       view.querySelector('.pa-body').innerHTML = empty('No se pudo cargar. Tocá "Actualizar".');
     }
   }
+  // "Mis dispositivos" se muestra dentro del panel: la lista se presta y se devuelve antes de redibujar
+  const devices = document.getElementById('devicesList');
+  const giveBack = () => { devices.hidden = true; bar.append(devices); };
+  // orden de las herramientas: primero lo del día a día, al final lo técnico
+  const order = ['Agenda', 'Interesados', 'Ventas', 'Propietarios', 'dispositivos', 'respaldo'];
+  const rank = b => { const i = order.findIndex(word => b.textContent.includes(word)); return i < 0 ? order.length : i; };
+
   button.onclick = () => {
-    view.innerHTML = `<header><h3>Panel</h3><button type="button" data-reload>Actualizar</button><button type="button" data-close aria-label="Cerrar">✕</button></header><nav class="pa-tools"></nav><div class="pa-body">${empty('Cargando...')}</div>`;
+    giveBack();
+    view.innerHTML = `<header><h3>Panel</h3><button type="button" data-reload>Actualizar</button><button type="button" data-close aria-label="Cerrar">✕</button></header><nav class="pa-tools"></nav><div class="pa-devices"></div><div class="pa-body">${empty('Cargando...')}</div>`;
     // las herramientas viven aquí: cada una usa su botón original, que en la barra queda oculto
-    view.querySelector('.pa-tools').append(...[...bar.querySelectorAll(':scope > button:not(#addPropertyBtn):not(#panelBtn)')].map(original => {
+    const originals = [...bar.querySelectorAll(':scope > button:not(#addPropertyBtn):not(#panelBtn)')].sort((a, b) => rank(a) - rank(b));
+    view.querySelector('.pa-tools').append(...originals.map(original => {
       const tool = document.createElement('button');
       tool.type = 'button';
       tool.className = 'btn btn-outline-dark btn-sm';
-      tool.textContent = original.textContent;
+      const [icon, ...words] = original.textContent.split(' ');
+      tool.append(Object.assign(document.createElement('span'), { textContent:icon, ariaHidden:'true' }),
+        Object.assign(document.createElement('span'), { textContent:words.join(' ') }));
+      // el panel se queda abierto: cada opción se abre encima
       tool.onclick = () => {
-        view.hidden = true;
+        if(original.id !== 'devicesBtn') return original.click();
+        const host = view.querySelector('.pa-devices');
+        if(host.contains(devices) && !devices.hidden){ devices.hidden = true; return; }
+        devices.hidden = true;
+        host.append(devices);
         original.click();
-        if(original.id === 'devicesBtn') bar.scrollIntoView({ behavior:'smooth' });
       };
       return tool;
     }));
@@ -152,5 +167,5 @@
     load();
   };
   // si se cierra la sesión, el panel se cierra
-  document.addEventListener('admin-mode', e => { if(!e.detail){ view.hidden = true; view.innerHTML = ''; } });
+  document.addEventListener('admin-mode', e => { if(!e.detail){ view.hidden = true; giveBack(); view.innerHTML = ''; } });
 })();

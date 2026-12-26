@@ -186,7 +186,7 @@
   if(window.LasGuarasApp){
     let from = null;
     addEventListener('touchstart', e => {
-      const busy = document.querySelector('.modal-overlay.open') || e.target.closest('[class*="chat"], input, textarea, select');
+      const busy = document.querySelector('.modal-overlay.open') || e.target.closest('.panel-admin, [class*="chat"], input, textarea, select');
       from = !busy && scrollY <= 0 && e.touches.length === 1 ? { x:e.touches[0].clientX, y:e.touches[0].clientY } : null;
     }, { passive:true });
     addEventListener('touchend', e => {

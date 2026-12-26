@@ -543,7 +543,7 @@
     + '<div class="escena"><div class="guara"><img src="/intro.webp" alt="">'
     + '<svg class="cerrado" viewBox="200 30 592 780"><ellipse cx="531" cy="183" rx="14" ry="19" fill="#fff"/><path d="M515 187 Q531 167 548 186" fill="none" stroke="#111" stroke-width="8" stroke-linecap="round"/></svg>'
     + '<i class="estrella"></i></div></div>'
-    + '<div class="nombre"><div>' + letras('Inmobiliaria', .75) + '</div><div>' + letras('LAS GUARAS', 1.1) + '</div></div><div class="app">APP</div>';
+    + '<div class="nombre"><div>' + letras('Inmobiliaria', .75) + '</div><div>' + letras('LAS GUARAS', 1.1) + '</div></div><div class="app">' + (window.LasGuarasApp ? 'APP' : 'WEB') + '</div>';
   document.body.appendChild(el);
   var done = function(){ if(el.dataset.fin) return; el.dataset.fin = 1; el.style.opacity = 0; el.style.transform = 'scale(1.12)'; setTimeout(function(){ el.remove(); }, 380); };
   el.onclick = done;
@@ -569,7 +569,7 @@
       nota(.67, .3, 380, 160, .22, 'triangle');
       nota(1.32, .35, 1568, 1560, .2);                // campanita del guiño
       nota(1.42, .5, 2093, 2080, .16);
-      nota(1.58, .14, 300, 900, .22);                 // pop de "APP"
+      nota(1.58, .14, 300, 900, .22);                 // pop de la etiqueta
       setTimeout(function(){ ac.close(); }, 2500);
     };
     // si el teléfono o navegador bloquea el sonido, no se toca nada
