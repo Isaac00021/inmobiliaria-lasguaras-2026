@@ -26,6 +26,7 @@ ${head}
   .botones a{padding:13px 22px;border-radius:99px;text-decoration:none;font-weight:800;border:2px solid #0B3D66;color:#0B3D66}
   .botones a.principal{background:#E4231C;border-color:#E4231C;color:#fff}
   footer{text-align:center;font-size:13px;padding:20px;color:#5B534E}
+a[href^="https://wa.me/"]::before{content:'';display:inline-block;width:1.15em;height:1.15em;margin-right:.35em;vertical-align:-.2em;background:currentColor;-webkit-mask:url(/whatsapp.svg) center/contain no-repeat;mask:url(/whatsapp.svg) center/contain no-repeat}
 </style>
 </head><body>
 <header><a href="/"><img src="/logo.jpg" alt="">Inmobiliaria Las Guaras</a></header>
@@ -78,7 +79,7 @@ ${sold ? '<meta name="robots" content="noindex">' : ''}
 ${photos.map((src, i) => `<img class="foto" src="${esc(src)}" alt="${esc(`${p.title}, foto ${i + 1}`)}"${i ? ' loading="lazy"' : ''}>`).join('\n')}
 <p class="desc">${esc(p.description)}</p>
 <div class="botones">
-  ${sold ? '<a class="principal" href="/#propiedades">Ver otras propiedades</a>' : `<a class="principal" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola, me interesa la propiedad: ${p.title} ${url}`)}" target="_blank" rel="noopener">💬 Consultar por WhatsApp</a>
+  ${sold ? '<a class="principal" href="/#propiedades">Ver otras propiedades</a>' : `<a class="principal" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola, me interesa la propiedad: ${p.title} ${url}`)}" target="_blank" rel="noopener">Consultar por WhatsApp</a>
   <a href="${esc(home + '&visita=1')}">📅 Agendar visita</a>
   <a href="${esc(home)}">Chat en vivo y calculadora</a>`}
 </div>

@@ -100,3 +100,33 @@
 .pa-bar b{ text-align:right; }
 .pa-row{ flex-wrap:wrap; }
 .pa-row span{ flex:1 1 190px; }
+
+/* ============ LOGO DE WHATSAPP ============ */
+/* sale en todo enlace a wa.me y donde se ponga la clase "con-wa"; toma el color del texto */
+a[href^="https://wa.me/"]::before, .con-wa::before{
+  content:''; display:inline-block; width:1.15em; height:1.15em; margin-right:.4em; vertical-align:-.2em; flex-shrink:0;
+  background:currentColor; -webkit-mask:url(whatsapp.svg) center/contain no-repeat; mask:url(whatsapp.svg) center/contain no-repeat;
+}
+a.wa-float[href^="https://wa.me/"]::before{ width:32px; height:32px; margin:0; }
+a.share-btn[href^="https://wa.me/"]::before{ margin:0; width:18px; height:18px; color:#128C7E; }
+
+/* en el teléfono, mientras se ven las cifras de la portada, no se les pone nada encima */
+.wa-float, .chat-cloud{ transition:opacity .25s ease, visibility .25s ease; }
+@media(max-width:760px){
+  body.viendo-cifras .wa-float, body.viendo-cifras .chat-cloud{ opacity:0; visibility:hidden; }
+  a.wa-float{ width:50px; height:50px; left:14px; bottom:14px; }
+}
+
+/* propiedades parecidas */
+.similar{ margin-top:20px; border-top:1px solid var(--line); padding-top:14px; }
+.similar h4{ margin-bottom:8px; }
+.similar button{ display:flex; gap:12px; align-items:center; width:100%; text-align:left; background:var(--cream); border:1px solid var(--line); border-radius:12px; padding:8px; margin-bottom:8px; color:var(--ink); }
+.similar img{ width:72px; height:56px; object-fit:cover; border-radius:8px; flex-shrink:0; }
+.similar span{ min-width:0; } .similar b, .similar small{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.similar small{ color:var(--ink-soft); } .similar em{ font-style:normal; font-weight:800; color:var(--red-deep); }
+
+/* aviso de versión nueva de la app */
+.aviso-version{ position:fixed; left:10px; right:10px; bottom:10px; z-index:1800; max-width:520px; margin:0 auto; display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+  background:var(--white); border:2px solid var(--blue-deep); border-radius:16px; padding:14px; box-shadow:var(--shadow-lg); }
+.aviso-version p{ flex:1 1 100%; margin:0; }
+.aviso-version b, .aviso-version span{ display:block; } .aviso-version span{ font-size:13px; color:var(--ink-soft); }

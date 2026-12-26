@@ -26,7 +26,7 @@ public class Agenda extends BroadcastReceiver {
     }
 
     // a la hora exacta si el teléfono lo permite; si no, aproximada
-    private static void poner(AlarmManager am, long cuando, PendingIntent aviso) {
+    static void poner(AlarmManager am, long cuando, PendingIntent aviso) {
         try {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, aviso);
         } catch (SecurityException e) {

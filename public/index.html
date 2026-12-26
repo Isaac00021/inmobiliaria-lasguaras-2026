@@ -183,7 +183,7 @@
   .search-panel{
     background:var(--white); border-radius:22px; box-shadow:var(--shadow-lg);
     padding:26px; margin-top:-46px; position:relative; z-index:5;
-    display:grid; grid-template-columns:1.2fr 1fr 1fr auto; gap:16px; align-items:end;
+    display:grid; grid-template-columns:repeat(3,1fr); gap:16px; align-items:end;
     border:1px solid var(--line);
   }
   @media(max-width:860px){ .search-panel{ grid-template-columns:1fr 1fr; } }
@@ -676,6 +676,24 @@
         </select>
       </div>
       <div class="field">
+        <label for="fOperation">Operación</label>
+        <select id="fOperation">
+          <option value="">Venta o renta</option>
+          <option value="venta">Comprar</option>
+          <option value="renta">Rentar</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="fBeds">Habitaciones</label>
+        <select id="fBeds">
+          <option value="">Cualquiera</option>
+          <option value="1">1 o más</option>
+          <option value="2">2 o más</option>
+          <option value="3">3 o más</option>
+          <option value="4">4 o más</option>
+        </select>
+      </div>
+      <div class="field">
         <label for="fPrice">Presupuesto máx.</label>
         <select id="fPrice">
           <option value="">Cualquier precio</option>
@@ -686,6 +704,7 @@
         </select>
       </div>
       <button class="btn btn-primary" id="searchBtn">🔍 Buscar</button>
+      <button type="button" class="btn btn-outline-dark" id="clearBtn">Limpiar</button>
     </div>
   </div>
 </section>
@@ -868,7 +887,7 @@
           </dl>
           <p class="calc-costs-note" id="costNote"></p>
         </div>
-        <a href="#contacto" class="btn btn-gold btn-block" id="calcCta">📋 Solicitar precalificación</a>
+        <a href="#contacto" class="con-wa btn btn-gold btn-block" id="calcCta">Solicitar precalificación</a>
       </div>
     </div>
   </div>
@@ -990,7 +1009,7 @@
         <div class="contact-row">
           <div class="ic">📞</div>
           <div>
-            <b>Teléfono / WhatsApp</b>
+            <b class="con-wa">Teléfono / WhatsApp</b>
             <span>
               <a href="https://wa.me/50494308708" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline;">+504 9430-8708</a>
               &nbsp;·&nbsp;
@@ -1046,7 +1065,7 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="cLine">Línea de WhatsApp</label>
+              <label for="cLine" class="con-wa">Línea de WhatsApp</label>
               <select id="cLine">
                 <option value="50494308708">+504 9430-8708</option>
                 <option value="50496812805">+504 9681-2805</option>
@@ -1058,7 +1077,7 @@
             <textarea id="cMsg" placeholder="Contanos qué estás buscando..."></textarea>
             <span class="error-text">Contanos brevemente qué necesitás.</span>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">💬 Enviar por WhatsApp</button>
+          <button type="submit" class="btn btn-primary btn-block con-wa">Enviar por WhatsApp</button>
           <p style="font-size:12px; color:var(--ink-soft); margin-top:10px; text-align:center;">Al enviar, guardamos tus datos para contactarte. <a href="/privacidad.html" style="text-decoration:underline;">Privacidad</a></p>
         </form>
       </div>
@@ -1213,7 +1232,7 @@
 <div class="toast" id="toast"></div>
 
 <!-- WhatsApp float -->
-<a class="wa-float" href="https://wa.me/50494308708" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">💬</a>
+<a class="wa-float" href="https://wa.me/50494308708" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp"></a>
 
 <script>
 /* ==================================================================
@@ -1342,7 +1361,7 @@ function cardHTML(p){
       ${cover}
       <span class="prop-tag ${p.type==='terreno'?'terreno':''}">${opLabel} · ${esc(p.type)}</span>
       <button class="fav-btn ${favorites.has(String(p.id)) ? 'active' : ''}" data-id="${esc(p.id)}" aria-label="Guardar favorito">${favorites.has(String(p.id)) ? '❤️' : '🤍'}</button>
-      <a class="share-btn" href="${shareLink(p)}" target="_blank" rel="noopener" aria-label="Compartir por WhatsApp">📤</a>
+      <a class="share-btn" href="${shareLink(p)}" target="_blank" rel="noopener" aria-label="Compartir por WhatsApp"></a>
       ${statusTag(p)}
       ${adminMode ? `<button class="admin-del-btn" data-delete="${esc(p.id)}" aria-label="Eliminar propiedad">🗑️</button><button class="admin-edit-btn" data-edit="${esc(p.id)}" aria-label="Editar propiedad">✏️ Editar</button>` : ''}
     </div>
@@ -1366,6 +1385,7 @@ function cardHTML(p){
 
 function renderProps(filter='todas'){
   currentTypeFilter = filter;
+  if(typeof fillZones === 'function' && typeof plano !== 'undefined') fillZones();
   propGrid.innerHTML = '';
   const list = PROPERTIES.filter(p => visible(p) && (filter === 'todas' || (filter === 'favoritos' ? favorites.has(String(p.id)) : p.type === filter)));
   if(list.length === 0){
@@ -1726,14 +1746,20 @@ function openModal(id){
       ${p.area ? `<li>${esc(p.area)}</li>` : ''}
     </ul>
     <div style="display:flex; gap:12px; flex-wrap:wrap;">
-      <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, me interesa la propiedad: ' + p.title)}" target="_blank" rel="noopener" class="btn btn-primary">💬 Consultar por WhatsApp</a>
+      <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, me interesa la propiedad: ' + p.title)}" target="_blank" rel="noopener" class="btn btn-primary">Consultar por WhatsApp</a>
       ${p.operation !== 'renta' && p.price > 0 && p.status !== 'vendida' ? '<button class="btn btn-gold" id="modalCalcBtn">🧮 Calcular cuota</button>' : ''}
       ${adminMode ? '' : '<button class="btn btn-gold" id="modalChatBtn">💬 Consultar en chat en vivo</button>'}
       <a href="${shareLink(p)}" target="_blank" rel="noopener" class="btn btn-outline-dark">📤 Compartir</a>
       ${adminMode ? `<button class="btn btn-primary" data-publicar="${esc(p.id)}">📣 Publicar en redes</button>` : p.status !== 'vendida' ? `<button class="btn btn-outline-dark" data-visita="${esc(p.id)}">📅 Agendar visita</button>` : ''}
       <button class="btn btn-outline-dark" id="modalCloseBtn">Cerrar</button>
     </div>
+    ${similarHTML(p)}
   `;
+  modalBox.querySelectorAll('[data-similar]').forEach(b => b.onclick = () => {
+    openModal(b.dataset.similar);
+    modalBox.scrollTop = 0;
+    modalOverlay.scrollTop = 0;
+  });
   modalOverlay.classList.add('open');
   countView(p.id);
   if(photos.length > 1) startGallery(photos);
@@ -1743,6 +1769,21 @@ function openModal(id){
   document.getElementById('modalChatBtn')?.addEventListener('click', ()=> askInChat(p.id));
 }
 function closeModal(){ modalOverlay.classList.remove('open'); }
+
+/* hasta tres de la misma operación y tipo, de la misma zona o con precio cercano */
+function similarHTML(p){
+  const city = x => plano(String(x.location || '').split(',').pop().trim());
+  const gap = x => p.price > 0 && x.price > 0 ? Math.abs(x.price - p.price) / p.price : 9;
+  const score = x => (city(p) && city(x) === city(p) ? 2 : 0) + (gap(x) <= 0.35 ? 1 : 0);
+  const list = PROPERTIES
+    .filter(x => String(x.id) !== String(p.id) && x.status !== 'vendida' && x.type === p.type && x.operation === p.operation && score(x) > 0)
+    .sort((a, b) => score(b) - score(a) || gap(a) - gap(b))
+    .slice(0, 3);
+  if(!list.length) return '';
+  return `<div class="similar"><h4>Propiedades parecidas</h4>${list.map(x => `<button type="button" data-similar="${esc(x.id)}">
+      ${x.photos?.length ? `<img src="${esc(x.thumbs?.[0] || x.photos[0])}" alt="" loading="lazy">` : ''}
+      <span><b>${esc(x.title)}</b><small>📍 ${esc(x.location || '')}</small><em>${fmtL(x.price)}${x.operation === 'renta' ? ' /mes' : ''}</em></span></button>`).join('')}</div>`;
+}
 
 /* galería: miniaturas, flechas y deslizar con el dedo */
 function startGallery(photos){
@@ -1797,6 +1838,8 @@ document.getElementById('searchBtn').addEventListener('click', ()=>{
   const loc = document.getElementById('fLocation').value;
   const type = document.getElementById('fType').value;
   const price = document.getElementById('fPrice').value;
+  const operation = document.getElementById('fOperation').value;
+  const beds = Number(document.getElementById('fBeds').value);
 
   document.querySelectorAll('.filter-tabs button').forEach(b=>b.classList.remove('active'));
   const matchBtn = document.querySelector(`.filter-tabs button[data-filter="${type||'todas'}"]`);
@@ -1807,6 +1850,8 @@ document.getElementById('searchBtn').addEventListener('click', ()=>{
     let ok = visible(p);
     if(loc) ok = ok && plano(p.location).includes(plano(loc));
     if(type) ok = ok && p.type === type;
+    if(operation) ok = ok && p.operation === operation;
+    if(beds) ok = ok && Number(p.beds) >= beds;
     if(price){
       const [min, max] = price.split('-').map(Number);   // max vacío: sin tope
       ok = ok && p.price > 0 && (min ? p.price > min : true) && (max ? p.price <= max : true);
@@ -1826,6 +1871,39 @@ document.getElementById('searchBtn').addEventListener('click', ()=>{
   document.getElementById('propiedades').scrollIntoView({behavior:'smooth'});
   showToast(`${list.length} propiedad(es) encontradas`);
 });
+
+/* las zonas salen de lo publicado, así no se ofrecen lugares sin propiedades */
+function fillZones(){
+  const select = document.getElementById('fLocation');
+  const zones = new Map();
+  PROPERTIES.filter(visible).forEach(p => {
+    const full = String(p.location || '').trim();
+    [full.split(',').pop().trim(), full].forEach(z => { if(z) zones.set(plano(z), z); });
+  });
+  if(!zones.size) return;
+  const chosen = select.value;
+  select.replaceChildren(new Option('Todas las zonas', ''), ...[...zones.values()].sort((a, b) => a.localeCompare(b, 'es')).map(z => new Option(z)));
+  select.value = chosen;
+  if(select.selectedIndex < 0) select.value = '';
+}
+
+/* los alquileres se buscan por precio mensual */
+const salePrices = [...document.getElementById('fPrice').options].map(o => new Option(o.text, o.value));
+document.getElementById('fOperation').addEventListener('change', e => {
+  const rent = [['Cualquier precio', ''], ...[8000, 15000, 25000, 40000].map(n => [`Hasta ${fmtL(n)} al mes`, `0-${n}`]), ['Más de L. 40,000 al mes', '40000-']];
+  document.getElementById('fPrice').replaceChildren(...(e.target.value === 'renta' ? rent.map(r => new Option(...r)) : salePrices));
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  ['fOperation','fLocation','fType','fBeds'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fOperation').dispatchEvent(new Event('change'));
+  document.getElementById('fPrice').value = '';
+  document.querySelector('.filter-tabs button[data-filter="todas"]').click();
+});
+
+/* portada en el teléfono: se apartan los botones flotantes mientras se ven las cifras */
+new IntersectionObserver(([e]) => document.body.classList.toggle('viendo-cifras', e.isIntersecting))
+  .observe(document.querySelector('.hero-stats'));
 
 /* ==================================================================
    LOAN CALCULATOR
@@ -2308,5 +2386,6 @@ if(/Android/i.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent)){
 </script>
 <script src="extras.js"></script>
 <script src="panel.js"></script>
+<script src="actualizar.js"></script>
 </body>
 </html>

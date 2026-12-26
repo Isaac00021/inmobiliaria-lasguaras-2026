@@ -21,5 +21,9 @@ zipalign -f 4 "$OUT/app.apk" "$OUT/aligned.apk"
 apksigner sign --ks "$KEY" ${ALIAS:+--ks-key-alias "$ALIAS"} --out ../public/LasGuaras.apk "$OUT/aligned.apk"
 rm -f ../public/LasGuaras.apk.idsig
 rm -rf "$OUT"
+# la web compara esto con la app instalada para avisar que hay una versión nueva
+CODE=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml)
+NAME=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+printf '{ "code": %s, "name": "%s" }\n' "$CODE" "$NAME" > ../public/version.json
 apksigner verify --print-certs ../public/LasGuaras.apk | grep -i 'SHA-256'
 echo "Listo: public/LasGuaras.apk (la huella debe empezar con c242b6be)"

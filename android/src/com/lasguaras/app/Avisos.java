@@ -10,6 +10,7 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 
@@ -156,10 +157,16 @@ public class Avisos extends JobService {
                 .invoke(c.getSystemService(Context.NOTIFICATION_SERVICE), nuevo);
             Notification.Builder.class.getMethod("setChannelId", String.class).invoke(aviso, id);
         }
-        aviso.setContentIntent(PendingIntent.getActivity(c, 0,
-            new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            0x04000000 /* FLAG_IMMUTABLE */));
+        aviso.setContentIntent(abrir(c, ""));
         return aviso;
+    }
+
+    // abre la app en la parte del sitio que indique la ruta, por ejemplo "?abrir=agenda"
+    static PendingIntent abrir(Context c, String ruta) {
+        return PendingIntent.getActivity(c, 0,
+            new Intent(Intent.ACTION_VIEW, Uri.parse("https://inmobiliarialasguaras.netlify.app/" + ruta), c, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            0x04000000 /* FLAG_IMMUTABLE */);
     }
 
     // sin clase R en la compilación: el recurso se busca por nombre
@@ -185,7 +192,9 @@ public class Avisos extends JobService {
     static void mostrar(Context c, int numero, String canal, String nombre, String titulo, String texto)
             throws Exception {
         Notification.Builder aviso = base(c, canal, nombre, 4);
-        aviso.setSmallIcon(icono(c, "ic_aviso"))
+        boolean agenda = "visitas".equals(canal) || "solicitudes".equals(canal);
+        aviso.setContentIntent(abrir(c, agenda ? "?abrir=agenda" : "?abrir=chat"))
+            .setSmallIcon(icono(c, "ic_aviso"))
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), icono(c, "logo_aviso")))
             .setColor(0xFFE4231C)
             .setContentTitle(titulo)

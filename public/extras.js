@@ -63,7 +63,7 @@
     show(`<h3>Agendar visita</h3><p style="margin-bottom:14px">${esc(p.title)}</p>
       <form id="visitForm">
         <div class="form-group"><label for="vName">Tu nombre</label><input id="vName" required minlength="2" maxlength="60" autocomplete="name"></div>
-        <div class="form-group"><label for="vPhone">Teléfono o WhatsApp</label><input id="vPhone" type="tel" required minlength="7" maxlength="30" autocomplete="tel"></div>
+        <div class="form-group"><label for="vPhone" class="con-wa">Teléfono o WhatsApp</label><input id="vPhone" type="tel" required minlength="7" maxlength="30" autocomplete="tel"></div>
         <div class="form-row"><div class="form-group"><label for="vDate">Día</label><input id="vDate" type="date" min="${min}" required></div>
         <div class="form-group"><label for="vTime">Hora</label><select id="vTime" required>${hours.map(h => `<option>${h}</option>`).join('')}</select></div></div>
         <button class="btn btn-primary btn-block">Pedir visita</button>
@@ -220,6 +220,17 @@
     box.querySelectorAll('[data-resp]').forEach(b => b.onclick = () =>
       document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c: list[b.dataset.resp], api } })));
   };
+
+  // al tocar un aviso de visita se abre la agenda (cuando la sesión ya está lista)
+  let pedirAgenda = new URLSearchParams(location.search).get('abrir') === 'agenda';
+  const abrirAgenda = () => {
+    if(!pedirAgenda) return;
+    pedirAgenda = false;
+    history.replaceState(null, '', location.pathname);
+    agenda.onclick();
+  };
+  document.addEventListener('admin-mode', e => { if(e.detail) abrirAgenda(); });
+  if(typeof adminMode !== 'undefined' && adminMode) abrirAgenda();
 
   if(window.LasGuarasApp?.probarAviso){
     const test = document.createElement('button');

@@ -3,6 +3,8 @@
 import { getStore } from '@netlify/blobs';
 
 export const fotoStore = () => getStore({ name: 'fotos', consistency: 'strong' });
+// fotos borradas o reemplazadas: quedan aquí para poder recuperarlas
+export const papeleraStore = () => getStore({ name: 'papelera-fotos', consistency: 'strong' });
 const DATA = /^data:image\/jpeg;base64,(.+)$/;
 
 export function fotoUrl(p, photo, n, mini = false) {
@@ -33,7 +35,10 @@ export async function guardarFotos(id, photos) {
 
 export async function borrarFotos(photos = []) {
   for (const ref of photos.filter((v) => String(v).startsWith('foto:'))) {
-    await fotoStore().delete(ref.slice(5));
-    await fotoStore().delete(`${ref.slice(5)}-m`);
+    for (const key of [ref.slice(5), `${ref.slice(5)}-m`]) {
+      const bytes = await fotoStore().get(key, { type: 'arrayBuffer' });
+      if (bytes) await papeleraStore().set(key, new Blob([bytes]));
+      await fotoStore().delete(key);
+    }
   }
 }

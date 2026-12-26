@@ -1,5 +1,6 @@
 package com.lasguaras.app;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -15,9 +16,14 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
 
 /** Avisos para clientes: respuestas en el chat y cambios en su visita. */
 final class Cliente {
@@ -67,14 +73,22 @@ final class Cliente {
         e.apply();
     }
 
+    /** Al entrar como administrador: este teléfono deja de ser de un cliente. */
     static void olvidar(Context c) {
+        for (String id : ids(c)) {
+            try {
+                recordar(c, id, null);
+            } catch (Exception e) {
+                // no había recordatorio
+            }
+        }
         prefs(c).edit().clear().apply();
     }
 
     /** Muestra las novedades y devuelve los canales a escuchar, separados por coma. Lanza si no hay conexión. */
     static synchronized String revisar(Context c) throws Exception {
         if (!activo(c)) {
-            olvidar(c);
+            prefs(c).edit().clear().apply();
             if (Sesion.clave(c).length() == 0) {
                 ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(1);
             }
@@ -87,7 +101,10 @@ final class Cliente {
             http.setReadTimeout(30000);
             try {
                 int estado = http.getResponseCode();
-                if (estado == 404) continue; // la conversación se borró
+                if (estado == 404) { // la conversación se borró
+                    recordar(c, id, null);
+                    continue;
+                }
                 if (estado != 200) throw new Exception("aviso " + estado);
                 BufferedReader lector = new BufferedReader(new InputStreamReader(http.getInputStream(), "UTF-8"));
                 JSONObject dato = new JSONObject(lector.readLine());
@@ -110,6 +127,7 @@ final class Cliente {
         }
         long cambio = dato.optLong("visitaAt");
         JSONObject visita = dato.optJSONObject("visita");
+        recordar(c, id, visita);
         if (visita != null && cambio > p.getLong("v:" + id, 0)) {
             String fecha = visita.optString("date");
             String cuando = (fecha.length() == 10 ? fecha.substring(8) + "/" + fecha.substring(5, 7) : fecha)
@@ -119,6 +137,30 @@ final class Cliente {
                 si ? "Te esperamos el " + cuando : "El " + cuando + ". Te escribimos para confirmarlo", SITIO);
             p.edit().putLong("v:" + id, cambio).apply();
         }
+    }
+
+    /** Deja puesto el aviso de un día antes de la visita confirmada, o lo quita. */
+    private static void recordar(Context c, String id, JSONObject visita) throws Exception {
+        boolean confirmada = visita != null && visita.optBoolean("confirmada");
+        String hora = confirmada ? visita.optString("time") : "";
+        Intent i = new Intent(c, Recordatorio.class).setData(Uri.parse("recordatorio:" + id)).putExtra("hora", hora);
+        PendingIntent alarma = PendingIntent.getBroadcast(c, 0, i, 0x04000000 | PendingIntent.FLAG_UPDATE_CURRENT);
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (!confirmada) {
+            am.cancel(alarma);
+            return;
+        }
+        SimpleDateFormat formato = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+        formato.setTimeZone(TimeZone.getTimeZone("America/Tegucigalpa"));
+        Date inicio = formato.parse(visita.optString("date") + " " + hora, new ParsePosition(0));
+        // confirmada con menos de un día: ya lo sabe por el aviso de confirmación
+        if (inicio != null && inicio.getTime() - DIA > System.currentTimeMillis()) {
+            Agenda.poner(am, inicio.getTime() - DIA, alarma);
+        }
+    }
+
+    static void recordatorio(Context c, int numero, String hora) throws Exception {
+        avisar(c, numero, "Mañana es tu visita", "Te esperamos a las " + hora, SITIO);
     }
 
     private static void avisar(Context c, int numero, String titulo, String texto, String abrir) throws Exception {

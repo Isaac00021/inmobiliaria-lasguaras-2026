@@ -188,6 +188,16 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Para que la web sepa si hay un APK más nuevo que este. */
+        @JavascriptInterface
+        public int versionApp() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            } catch (PackageManager.NameNotFoundException e) {
+                return 0;
+            }
+        }
+
         @JavascriptInterface
         public String leerClave() {
             return Sesion.clave(MainActivity.this);

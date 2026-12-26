@@ -143,7 +143,10 @@ export default async (req) => {
       if (conv.visit) conv.visit.confirmada = false;
     }
     await store.setJSON(`c/${id}`, { ...conv, estado: body.estado });
-    if (conv.visit) await avisarAgenda();
+    if (conv.visit) {
+      await avisarAgenda();
+      if (conv.app) await avisarCliente(id); // para que se quite su recordatorio
+    }
     return json({ ok: true });
   }
 
@@ -250,7 +253,10 @@ export default async (req) => {
     await store.delete(`c/${id}`);
     await store.delete(`r/${id}`);
     await Promise.all((await keysOf(`m/${id}/`)).map((k) => store.delete(k)));
-    if (gone?.visit) await avisarAgenda();
+    if (gone?.visit) {
+      await avisarAgenda();
+      if (gone.app) await avisarCliente(id);
+    }
     return json({ ok: true });
   }
 

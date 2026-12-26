@@ -98,10 +98,28 @@
     });
     return chip;
   }));
+  /* respuestas rápidas del administrador: quedan escritas para revisarlas antes de enviar */
+  const REPLIES = [
+    ['✅ Disponible', '¡Hola! Sí, la propiedad sigue disponible. ¿Te gustaría visitarla?'],
+    ['📅 ¿Qué día?', '¿Qué día y a qué hora querés visitarla? Atendemos de lunes a sábado, de 8:00 am a 6:00 pm.'],
+    ['🏦 Requisitos', 'Los requisitos usuales de un préstamo son: identidad, constancia de trabajo o de ingresos, recibos de servicios, historial de crédito y documentos de la propiedad. Cada banco puede pedir algo distinto.'],
+    ['📞 Teléfono', '¿Me compartís tu número de teléfono o WhatsApp para darte más detalles?'],
+    ['🙏 Gracias', '¡Gracias por escribirnos! Cualquier otra consulta, acá estamos.'],
+  ];
+  const replies = el('div', { className:'chat-quick', hidden:true }, ...REPLIES.map(([label, answer]) => {
+    const chip = el('button', { type:'button', textContent:label });
+    chip.addEventListener('click', () => {
+      const text = foot.querySelector('textarea');
+      if(!text) return;
+      text.value = text.value.trim() ? text.value.trim() + ' ' + answer : answer;
+      text.focus();
+    });
+    return chip;
+  }));
   const body = el('div', { className:'chat-body' });
   body.setAttribute('aria-live', 'polite');
   const foot = el('div');
-  const panel = el('div', { className:'chat-panel', hidden:true }, head, body, quick, humanBtn, foot);
+  const panel = el('div', { className:'chat-panel', hidden:true }, head, body, quick, replies, humanBtn, foot);
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Chat en vivo');
   document.body.append(panel, cloud, toggle);
@@ -159,6 +177,7 @@
     foot.replaceChildren();
     loaded = false;
     launcher();
+    replies.hidden = !(isAdmin && convId && !convForm);
     backBtn.hidden = !(isAdmin && convId);
     delBtn.hidden = !(isAdmin && convId);
 
@@ -166,7 +185,7 @@
       title.textContent = convId ? convName : 'Conversaciones';
       subtitle.textContent = convId ? (convPhone || 'Sin teléfono') : 'Mensajes de tus clientes';
       if(convId){
-        if(!convForm && String(convPhone || '').replace(/\D/g, '').length >= 8) foot.append(waLink('💬 Escribirle por WhatsApp'));
+        if(!convForm && String(convPhone || '').replace(/\D/g, '').length >= 8) foot.append(waLink('Escribirle por WhatsApp'));
         foot.append(convForm ? formActions() : composer());
       }
       else body.append(el('p', { className:'chat-note', textContent:'Cargando...' }));
@@ -235,7 +254,7 @@
   function formActions(){
     const box = el('div', { className:'chat-form start' },
       el('p', { className:'chat-note', textContent:'Llegó por el formulario: esta persona no ve el chat. Contestale así:' }),
-      waLink('💬 WhatsApp'));
+      waLink('WhatsApp'));
     if(convEmail) box.append(el('a', { className:'chat-backup', textContent:'✉️ Correo', target:'_blank', rel:'noopener',
       href:'mailto:' + encodeURIComponent(convEmail).replace('%40', '@') }));
     return box;
@@ -278,22 +297,37 @@
     return form;
   }
 
+  function openConv(c){
+    convId = c.id;
+    convName = c.name;
+    convPhone = c.phone;
+    convEmail = c.email || '';
+    convForm = Boolean(c.form);
+    if(c.unread) setUnread(Math.max(0, unread - 1));
+    render();
+    schedule(0);
+  }
+
+  /* al tocar un aviso de chat: la conversación sin leer más reciente */
+  let askedChat = new URLSearchParams(location.search).get('abrir') === 'chat';
+  async function openLatest(){
+    if(!askedChat || !isAdmin) return;
+    askedChat = false;
+    history.replaceState(null, '', location.pathname);
+    setOpen(true);
+    try{
+      const latest = (await api('?list=1')).filter(c => c.unread).sort((a, b) => b.lastClientAt - a.lastClientAt)[0];
+      if(latest && isAdmin && open && !convId) openConv(latest);
+    }catch(e){ /* queda la lista */ }
+  }
+
   function paintInbox(list){
     const items = list.map(c => {
       const item = el('button', { type:'button', className:'chat-item' + (c.unread ? ' unread' : '') },
         el('b', {}, c.name, el('small', { textContent: when(c.lastAt) })),
         el('span', { textContent: (c.lastFrom === 'admin' ? 'Vos: ' : c.lastFrom === 'ai' ? 'IA: ' : '') + c.lastText }));
       if(c.needsHuman) item.append(el('em', { textContent: c.visit ? '📅 Pide una visita' : c.form ? '📋 Formulario de contacto' : '🙋 Pide un asesor' }));
-      item.addEventListener('click', () => {
-        convId = c.id;
-        convName = c.name;
-        convPhone = c.phone;
-        convEmail = c.email || '';
-        convForm = Boolean(c.form);
-        if(c.unread) setUnread(Math.max(0, unread - 1));
-        render();
-        schedule(0);
-      });
+      item.addEventListener('click', () => openConv(c));
       const pick = el('select', { className:'chat-estado' },
         ...[['nuevo','🔵 Nuevo'],['contactado','🟡 Contactado'],['visita','🟣 En visita'],['cerrado','✅ Cerrado']]
           .map(([value, textContent]) => el('option', { value, textContent })));
@@ -461,6 +495,7 @@
     setUnread(0);
     render();
     schedule(0);
+    openLatest();
   }
   document.addEventListener('admin-mode', e => setMode(e.detail));
 

@@ -68,11 +68,58 @@
       <section><h4>Seguimiento de clientes</h4>${bars([['Nuevo','nuevo'],['Contactado','contactado'],['En visita','visita'],['Cerrado','cerrado']].map(([label, key]) => [label, chats.filter(c => (c.estado || 'nuevo') === key).length]))}</section>
       <section><h4>Propiedades</h4>
         <div class="pa-tiles">${tile(status('disponible'), 'Disponibles')}${tile(status('reservada'), 'Reservadas')}${tile(status('vendida'), 'Vendidas o rentadas')}</div>
-        <h5>Las más vistas</h5>${top.length ? bars(top) : empty('Todavía no hay propiedades.')}</section>`;
+        <h5>Las más vistas</h5>${top.length ? bars(top) : empty('Todavía no hay propiedades.')}</section>
+      <section class="pa-backups"></section>`;
+    backups();
 
     view.querySelectorAll('[data-visit]').forEach(b => b.onclick = () =>
       document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c: visits[b.dataset.visit], api } })));
     view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => view.querySelector('.pa-picked').textContent = b.dataset.day);
+  }
+
+  // la app de Android (WebView) no permite descargar archivos
+  const canDownload = !/; wv\)/.test(navigator.userAgent);
+
+  async function backups(){
+    const box = view.querySelector('.pa-backups');
+    let list;
+    try{ list = await api('', {}, '/respaldo'); }
+    catch(e){ box.innerHTML = '<h4>Copias de seguridad</h4>' + empty('No se pudieron cargar.'); return; }
+    const when = at => new Date(at).toLocaleString('es-HN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit', timeZone:'America/Tegucigalpa' });
+    box.innerHTML = `<h4>Copias de seguridad</h4>
+      <p class="pa-empty">Cada semana se guarda una automáticamente.</p>
+      <button type="button" class="btn btn-primary btn-sm" data-save>Guardar una copia ahora</button>
+      ${list.map((r, i) => `<div class="pa-row"><span><b>${when(r.at)}${r.id.startsWith('manual') ? ' (manual)' : ''}</b><small>${r.propiedades} propiedades · ${r.conversaciones} conversaciones</small></span>
+        <button type="button" class="btn btn-outline-dark btn-sm" data-restore="${i}">Recuperar lo borrado</button>${canDownload ? `<button type="button" class="btn btn-outline-dark btn-sm" data-download="${i}">Descargar</button>` : ''}</div>`).join('') || empty('Todavía no hay ninguna copia.')}`;
+    const busy = async (b, work) => {
+      b.disabled = true;
+      try{ await work(); }
+      catch(e){ showToast('No se pudo completar. Intentá de nuevo.'); }
+      finally{ b.disabled = false; }
+    };
+    box.querySelector('[data-save]').onclick = e => busy(e.currentTarget, async () => {
+      await api('', { method:'POST', body:'{}' }, '/respaldo');
+      showToast('Copia guardada');
+      await backups();
+    });
+    box.querySelectorAll('[data-restore]').forEach(b => b.onclick = () => {
+      const r = list[b.dataset.restore];
+      if(!confirm(`Se va a traer de vuelta todo lo que estaba el ${when(r.at)} y ya no está, incluso lo que borraste a propósito. Lo que existe hoy no cambia. ¿Seguir?`)) return;
+      busy(b, async () => {
+        const n = await api('', { method:'POST', body: JSON.stringify({ recuperar: r.id }) }, '/respaldo');
+        showToast(`Recuperadas: ${n.propiedades} propiedades y ${n.conversaciones} conversaciones`);
+        if(n.propiedades) setTimeout(() => location.reload(), 2500); else await load();
+      });
+    });
+    box.querySelectorAll('[data-download]').forEach(b => b.onclick = () => busy(b, async () => {
+      const r = list[b.dataset.download];
+      const data = await api('?id=' + encodeURIComponent(r.id), {}, '/respaldo');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
+      a.download = `respaldo-las-guaras-${new Date(r.at).toLocaleDateString('en-CA')}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }));
   }
 
   async function load(){
