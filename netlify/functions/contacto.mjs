@@ -29,6 +29,7 @@ export default async (req) => {
   const visit = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ? { date, time } : null;
 
   const store = getStore({ name: 'chat', consistency: 'strong' });
+  if (visit && (await store.get(`v/${date}/${time}`, { type: 'json' }))) return json({ error: 'Esa hora ya está ocupada' }, 409);
   const day = `contacto/${new Date().toISOString().slice(0, 10)}`;
   const used = (await store.get(day, { type: 'json' })) || 0;
   if (used >= POR_DIA) return json({ error: 'Demasiados envíos hoy' }, 429);

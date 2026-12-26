@@ -40,7 +40,14 @@ public class Avisos extends JobService {
             .build());
     }
 
+    // revisa de inmediato, por ejemplo al confirmar una visita
+    static void revisarYa(Context c) {
+        ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).schedule(
+            new JobInfo.Builder(3, new ComponentName(c, Avisos.class)).setOverrideDeadline(1000).build());
+    }
+
     static void cancelar(Context c) {
+        Agenda.cancelar(c);
         ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(TRABAJO);
         ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(TRABAJO);
     }
@@ -92,6 +99,7 @@ public class Avisos extends JobService {
             in.close();
 
             JSONArray lista = new JSONArray(bytes.toString("UTF-8"));
+            Agenda.programar(this, lista);
             long avisado = Sesion.prefs(this).getLong("avisado", 0);
             long ultimo = avisado;
             int esperando = 0;

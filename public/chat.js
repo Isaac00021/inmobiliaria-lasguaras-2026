@@ -290,7 +290,14 @@
           .then(() => { c.estado = pick.value; })
           .catch(() => { pick.value = c.estado || 'nuevo'; showToast('No se pudo cambiar el estado'); });
       });
-      return el('div', { className:'chat-row' }, item, pick);
+      const row = el('div', { className:'chat-row' }, item, pick);
+      if(c.visit && c.estado !== 'cerrado'){
+        const [y, m, d] = c.visit.date.split('-');
+        const visit = el('button', { type:'button', className:'chat-visita', textContent:`${c.visit.confirmada ? '✅ Confirmada' : '📅 Responder visita'}: ${d}/${m} ${c.visit.time}` });
+        visit.addEventListener('click', () => document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c, api } })));
+        row.append(visit);
+      }
+      return row;
     });
     // no repintar mientras se está eligiendo un estado
     if(document.activeElement?.classList.contains('chat-estado')) return;

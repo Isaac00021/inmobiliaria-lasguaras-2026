@@ -104,9 +104,34 @@ export default async (req) => {
     if (!isAdmin) return json({ error: 'No autorizado' }, 401);
     const body = (await req.json().catch(() => null)) || {};
     const id = String(body.conv || '');
+    // libera la hora que tenía reservada esta conversación
+    const free = async (c) => {
+      if (!c.visit?.confirmada) return;
+      const key = `v/${c.visit.date}/${c.visit.time}`;
+      if ((await store.get(key, { type: 'json' })) === c.id) await store.delete(key);
+    };
+
+    // Confirmar una visita o proponer otra hora
+    if (body.visit) {
+      const { date = '', time = '', confirmada } = body.visit;
+      if (!ID_RE.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return json({ error: 'Datos no válidos' }, 400);
+      const conv = await store.get(`c/${id}`, { type: 'json' });
+      if (!conv) return json({ error: 'La conversación no existe' }, 404);
+      const owner = await store.get(`v/${date}/${time}`, { type: 'json' });
+      if (owner && owner !== id) return json({ error: 'Esa hora ya está ocupada' }, 409);
+      await free(conv);
+      if (confirmada) await store.setJSON(`v/${date}/${time}`, id);
+      await store.setJSON(`c/${id}`, { ...conv, visit: { date, time, confirmada: Boolean(confirmada) }, estado: confirmada ? 'visita' : 'contactado', needsHuman: false });
+      return json({ ok: true });
+    }
+
     if (!ID_RE.test(id) || !['nuevo', 'contactado', 'visita', 'cerrado'].includes(body.estado)) return json({ error: 'Datos no válidos' }, 400);
     const conv = await store.get(`c/${id}`, { type: 'json' });
     if (!conv) return json({ error: 'La conversación no existe' }, 404);
+    if (body.estado === 'cerrado') {
+      await free(conv);
+      if (conv.visit) conv.visit.confirmada = false;
+    }
     await store.setJSON(`c/${id}`, { ...conv, estado: body.estado });
     return json({ ok: true });
   }
@@ -203,6 +228,8 @@ export default async (req) => {
     if (!isAdmin) return json({ error: 'No autorizado' }, 401);
     const id = url.searchParams.get('conv') || '';
     if (!ID_RE.test(id)) return json({ error: 'Conversación no válida' }, 400);
+    const gone = await store.get(`c/${id}`, { type: 'json' });
+    if (gone?.visit?.confirmada) await store.delete(`v/${gone.visit.date}/${gone.visit.time}`);
     await store.delete(`c/${id}`);
     await store.delete(`r/${id}`);
     await Promise.all((await keysOf(`m/${id}/`)).map((k) => store.delete(k)));

@@ -71,3 +71,5 @@ a.chat-backup{ display:block; text-align:center; text-decoration:none; }
 
 .chat-row{ display:flex; flex-direction:column; gap:4px; flex-shrink:0; }
 .chat-estado{ align-self:flex-end; font:inherit; font-size:12px; font-weight:700; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--white); color:var(--ink); }
+
+.chat-visita{ font:inherit; font-size:12px; font-weight:800; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--white); color:var(--blue-deep); cursor:pointer; }

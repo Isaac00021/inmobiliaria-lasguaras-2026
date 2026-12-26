@@ -148,6 +148,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void actualizarAgenda() {
+            Avisos.revisarYa(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public String leerClave() {
             return Sesion.clave(MainActivity.this);
         }
