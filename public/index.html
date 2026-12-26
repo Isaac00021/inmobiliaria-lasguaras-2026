@@ -8,6 +8,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="canonical" href="https://inmobiliarialasguaras.netlify.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Inmobiliaria Las Guaras">
+<meta property="og:locale" content="es_HN">
+<meta property="og:title" content="Inmobiliaria Las Guaras | Casas y Terrenos en Honduras">
+<meta property="og:description" content="Encontrá tu casa o terreno ideal en Honduras con Inmobiliaria Las Guaras.">
+<meta property="og:url" content="https://inmobiliarialasguaras.netlify.app/">
+<meta property="og:image" content="https://inmobiliarialasguaras.netlify.app/portada.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="logo.jpg">
 <style>
   /* ============ TOKENS ============ */
@@ -929,6 +940,7 @@
       <div class="form-card" data-aos>
         <div class="form-msg ok" id="formMsg">✅ Te llevamos a WhatsApp para confirmar tu mensaje...</div>
         <form id="contactForm" novalidate>
+          <input type="text" id="cWeb" name="web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">
           <div class="form-row">
             <div class="form-group" id="grpName">
               <label for="cName">Nombre completo</label>
@@ -971,6 +983,7 @@
             <span class="error-text">Contanos brevemente qué necesitás.</span>
           </div>
           <button type="submit" class="btn btn-primary btn-block">💬 Enviar por WhatsApp</button>
+          <p style="font-size:12px; color:var(--ink-soft); margin-top:10px; text-align:center;">Al enviar, guardamos tus datos para contactarte. <a href="/privacidad.html" style="text-decoration:underline;">Privacidad</a></p>
         </form>
       </div>
     </div>
@@ -1017,7 +1030,7 @@
     </div>
     <div class="footer-bottom">
       <span>© <span id="year"></span> Inmobiliaria Las Guaras. Todos los derechos reservados.</span>
-      <span>Hecho con 🧡 en Honduras</span>
+      <span><a href="/privacidad.html">Privacidad</a> · Hecho con 🧡 en Honduras</span>
     </div>
   </div>
 </footer>
@@ -1234,38 +1247,42 @@ function shareLink(p){
   return `https://wa.me/?text=${encodeURIComponent(`Mirá esta propiedad de Las Guaras: ${p.title}, ${fmtL(p.price)}\n${url}`)}`;
 }
 
+/* lo escrito por personas se muestra como texto, nunca como HTML */
+function esc(v){
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+}
 function fmtL(n){ return 'L. ' + Number(n||0).toLocaleString('es-HN'); }
 
 /* Genera el HTML de una tarjeta de propiedad. Se usa tanto en el listado
    general como en los resultados de búsqueda, para no repetir código. */
 function cardHTML(p){
   const cover = (p.photos && p.photos.length)
-    ? `<img src="${p.photos[0]}" alt="${p.title}" loading="lazy" decoding="async" style="width:100%; height:100%; object-fit:cover;">`
+    ? `<img src="${esc(p.photos[0])}" alt="${esc(p.title)}" loading="lazy" decoding="async" style="width:100%; height:100%; object-fit:cover;">`
     : propSVG(p.type);
   const opLabel = p.operation === 'renta' ? 'Renta' : 'Venta';
   const priceLabel = fmtL(p.price) + (p.operation === 'renta' ? ' /mes' : '');
   return `
     <div class="prop-media">
       ${cover}
-      <span class="prop-tag ${p.type==='terreno'?'terreno':''}">${opLabel} · ${p.type}</span>
-      <button class="fav-btn ${favorites.has(String(p.id)) ? 'active' : ''}" data-id="${p.id}" aria-label="Guardar favorito">${favorites.has(String(p.id)) ? '❤️' : '🤍'}</button>
+      <span class="prop-tag ${p.type==='terreno'?'terreno':''}">${opLabel} · ${esc(p.type)}</span>
+      <button class="fav-btn ${favorites.has(String(p.id)) ? 'active' : ''}" data-id="${esc(p.id)}" aria-label="Guardar favorito">${favorites.has(String(p.id)) ? '❤️' : '🤍'}</button>
       <a class="share-btn" href="${shareLink(p)}" target="_blank" rel="noopener" aria-label="Compartir por WhatsApp">📤</a>
       ${statusTag(p)}
-      ${adminMode ? `<button class="admin-del-btn" data-delete="${p.id}" aria-label="Eliminar propiedad">🗑️</button><button class="admin-edit-btn" data-edit="${p.id}" aria-label="Editar propiedad">✏️ Editar</button>` : ''}
+      ${adminMode ? `<button class="admin-del-btn" data-delete="${esc(p.id)}" aria-label="Eliminar propiedad">🗑️</button><button class="admin-edit-btn" data-edit="${esc(p.id)}" aria-label="Editar propiedad">✏️ Editar</button>` : ''}
     </div>
     <div class="prop-body">
       <div class="prop-price">${priceLabel}</div>
       ${adminMode ? `<div class="prop-views">👁️ ${Number(VIEWS[p.id]) || 0} visitas</div>` : ''}
-      <div class="prop-title">${p.title}</div>
-      <div class="prop-loc">📍 ${p.location || p.loc || ''}</div>
+      <div class="prop-title"><a href="/p/${encodeURIComponent(p.id)}" data-detail="${esc(p.id)}">${esc(p.title)}</a></div>
+      <div class="prop-loc">📍 ${esc(p.location || p.loc || '')}</div>
       <div class="prop-specs">
         ${p.beds ? `<span>🛏️ ${p.beds} hab.</span>` : ''}
         ${p.baths ? `<span>🛁 ${p.baths} baños</span>` : ''}
-        <span>📐 ${p.area}</span>
+        <span>📐 ${esc(p.area)}</span>
       </div>
-      <button class="btn btn-outline-dark btn-sm prop-cta" data-detail="${p.id}">Ver detalles</button>
-      ${p.operation !== 'renta' && p.price > 0 && p.status !== 'vendida' ? `<button class="btn btn-gold btn-sm" data-calc="${p.id}">🧮 Calcular cuota</button>` : ''}
-      ${adminMode ? '' : `<button class="btn btn-primary btn-sm" data-chat="${p.id}">💬 Consultar en chat en vivo</button>`}
+      <button class="btn btn-outline-dark btn-sm prop-cta" data-detail="${esc(p.id)}">Ver detalles</button>
+      ${p.operation !== 'renta' && p.price > 0 && p.status !== 'vendida' ? `<button class="btn btn-gold btn-sm" data-calc="${esc(p.id)}">🧮 Calcular cuota</button>` : ''}
+      ${adminMode ? '' : `<button class="btn btn-primary btn-sm" data-chat="${esc(p.id)}">💬 Consultar en chat en vivo</button>`}
     </div>
   `;
 }
@@ -1585,7 +1602,7 @@ propGrid.addEventListener('click', (e)=>{
     return;
   }
   const detailBtn = e.target.closest('[data-detail]');
-  if(detailBtn){ openModal(detailBtn.dataset.detail); return; }
+  if(detailBtn){ e.preventDefault(); openModal(detailBtn.dataset.detail); return; }
   const calcBtn = e.target.closest('[data-calc]');
   if(calcBtn){ calcProperty(calcBtn.dataset.calc); return; }
   const editBtn = e.target.closest('[data-edit]');
@@ -1607,7 +1624,7 @@ function openModal(id){
   if(!p) return;
   const photos = p.photos || [];
   const cover = photos.length
-    ? `<img id="modalPhoto" src="${photos[0]}" alt="${p.title}">${photos.length > 1
+    ? `<img id="modalPhoto" src="${esc(photos[0])}" alt="${esc(p.title)}">${photos.length > 1
         ? '<button type="button" class="photo-nav prev" data-step="-1" aria-label="Foto anterior">‹</button><button type="button" class="photo-nav next" data-step="1" aria-label="Foto siguiente">›</button><span class="photo-count" id="photoCount"></span>' : ''}`
     : propSVG(p.type);
   const opLabel = p.operation === 'renta' ? 'Renta' : 'Venta';
@@ -1615,15 +1632,15 @@ function openModal(id){
   modalBox.innerHTML = `
     <button class="modal-close" id="modalClose" aria-label="Cerrar">✕</button>
     <div class="prop-media modal-photo">${cover}${statusTag(p)}</div>
-    ${photos.length > 1 ? `<div class="modal-gallery">${photos.map((ph,i)=>`<button type="button" data-photo="${i}" aria-label="Ver foto ${i+1}"><img src="${ph}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
-    <h3>${p.title}</h3>
+    ${photos.length > 1 ? `<div class="modal-gallery">${photos.map((ph,i)=>`<button type="button" data-photo="${i}" aria-label="Ver foto ${i+1}"><img src="${esc(ph)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+    <h3>${esc(p.title)}</h3>
     <div class="prop-price">${priceLabel} <span style="font-size:13px; color:var(--ink-soft); font-weight:700;">· ${opLabel}</span></div>
-    <div class="prop-loc" style="margin-bottom:14px;">📍 ${p.location || ''}</div>
-    <p class="modal-desc">${p.description || ''}</p>
+    <div class="prop-loc" style="margin-bottom:14px;">📍 ${esc(p.location || '')}</div>
+    <p class="modal-desc">${esc(p.description || '')}</p>
     <ul class="modal-features">
       ${p.beds ? `<li>${p.beds} habitaciones</li>` : ''}
       ${p.baths ? `<li>${p.baths} baños</li>` : ''}
-      ${p.area ? `<li>${p.area}</li>` : ''}
+      ${p.area ? `<li>${esc(p.area)}</li>` : ''}
     </ul>
     <div style="display:flex; gap:12px; flex-wrap:wrap;">
       <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, me interesa la propiedad: ' + p.title)}" target="_blank" rel="noopener" class="btn btn-primary">💬 Consultar por WhatsApp</a>
@@ -1845,16 +1862,17 @@ function initials(name){ return name.split(' ').map(w=>w[0]).slice(0,2).join('')
 
 function renderTesti(){
   const t = TESTIMONIALS[testiIndex];
-  const stars = '★'.repeat(t.stars || 5) + '☆'.repeat(5 - (t.stars || 5));
+  const n = Math.min(5, Math.max(1, Math.round(Number(t.stars)) || 5));
+  const stars = '★'.repeat(n) + '☆'.repeat(5 - n);
   testiCard.innerHTML = `
     ${t.isNew ? '<div class="testi-badge-new">NUEVO</div>' : ''}
     <div class="testi-stars">${stars}</div>
-    <p class="testi-quote">${t.text}</p>
+    <p class="testi-quote">${esc(t.text)}</p>
     <div class="testi-person">
-      <div class="testi-avatar" style="background:${t.color}">${initials(t.name)}</div>
+      <div class="testi-avatar" style="background:${esc(t.color)}">${esc(initials(t.name))}</div>
       <div style="text-align:left;">
-        <b>${t.name}</b>
-        <span>${t.role}</span>
+        <b>${esc(t.name)}</b>
+        <span>${esc(t.role)}</span>
       </div>
     </div>
   `;
@@ -2046,15 +2064,23 @@ Mensaje: ${msg}`;
 
   const waUrl = `https://wa.me/${line}?text=${encodeURIComponent(waText)}`;
 
+  /* primero se guarda en la bandeja del equipo; "keepalive" lo envía aunque se cambie de app */
+  fetch(`${API_BASE}/contacto`, {
+    method:'POST', keepalive:true, headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ name, phone, email, interest, msg, web: document.getElementById('cWeb').value })
+  }).then(res=>{
+    if(!res.ok) return;
+    formMsg.textContent = '✅ Recibimos tus datos. Si querés una respuesta más rápida, enviá también el mensaje de WhatsApp.';
+    formMsg.classList.add('show');
+    setTimeout(()=> formMsg.classList.remove('show'), 9000);
+  }).catch(()=>{});
+
   formMsg.textContent = '✅ Te llevamos a WhatsApp para confirmar tu mensaje...';
   formMsg.classList.add('show');
   showToast('Abriendo WhatsApp...');
-
-  setTimeout(()=>{
-    window.open(waUrl, '_blank', 'noopener');
-    form.reset();
-    setTimeout(()=> formMsg.classList.remove('show'), 4000);
-  }, 500);
+  /* se abre de inmediato: con una pausa, algunos navegadores bloquean la ventana */
+  window.open(waUrl, '_blank', 'noopener');
+  form.reset();
 });
 
 /* ==================================================================

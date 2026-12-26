@@ -19,6 +19,8 @@
   let ticks = 0;              // para revisar las otras conversaciones mientras el admin responde una
   let timer = null;
   let convPhone = '';
+  let convEmail = '';
+  let convForm = false;       // llegó por el formulario: esa persona no ve el chat
   let view = 0;               // cambia al cambiar de vista
   let version = 0;            // descarta consultas que quedaron viejas
   let lastActivity = Date.now();
@@ -152,7 +154,7 @@
     if(isAdmin){
       title.textContent = convId ? convName : 'Conversaciones';
       subtitle.textContent = convId ? (convPhone || 'Sin teléfono') : 'Mensajes de tus clientes';
-      if(convId) foot.append(composer());
+      if(convId) foot.append(convForm ? formActions() : composer());
       else body.append(el('p', { className:'chat-note', textContent:'Cargando...' }));
     } else {
       convId = saved.conv || null;
@@ -191,7 +193,9 @@
     const phone = el('input', { placeholder:'Teléfono (opcional)', maxLength:30, type:'tel', ariaLabel:'Teléfono' });
     const text = el('textarea', { placeholder:'¿En qué te ayudamos?', maxLength:1000, rows:2, required:true, ariaLabel:'Mensaje' });
     const button = el('button', { type:'submit', textContent:'Iniciar chat' });
-    const form = el('form', { className:'chat-form start' }, name, phone, text, button);
+    const note = el('p', { className:'chat-note' }, 'Guardamos esta conversación y puede responderte una IA. ',
+      el('a', { href:'/privacidad.html', target:'_blank', textContent:'Privacidad' }));
+    const form = el('form', { className:'chat-form start' }, name, phone, text, button, note);
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if(name.value.trim().length < 2 || !text.value.trim()) return showToast('Escribí tu nombre y tu consulta');
@@ -211,6 +215,17 @@
       }
     });
     return form;
+  }
+
+  function formActions(){
+    let digits = String(convPhone || '').replace(/\D/g, '');
+    if(digits.length === 8) digits = '504' + digits;   // número de Honduras sin código
+    const link = (label, href) => el('a', { className:'chat-backup', textContent:label, href, target:'_blank', rel:'noopener' });
+    const box = el('div', { className:'chat-form start' },
+      el('p', { className:'chat-note', textContent:'Llegó por el formulario: esta persona no ve el chat. Contestale así:' }),
+      link('💬 WhatsApp', 'https://wa.me/' + digits));
+    if(convEmail) box.append(link('✉️ Correo', 'mailto:' + encodeURIComponent(convEmail).replace('%40', '@')));
+    return box;
   }
 
   function composer(){
@@ -254,11 +269,13 @@
       const item = el('button', { type:'button', className:'chat-item' + (c.unread ? ' unread' : '') },
         el('b', {}, c.name, el('small', { textContent: when(c.lastAt) })),
         el('span', { textContent: (c.lastFrom === 'admin' ? 'Vos: ' : c.lastFrom === 'ai' ? 'IA: ' : '') + c.lastText }));
-      if(c.needsHuman) item.append(el('em', { textContent:'🙋 Pide un asesor' }));
+      if(c.needsHuman) item.append(el('em', { textContent: c.form ? '📋 Formulario de contacto' : '🙋 Pide un asesor' }));
       item.addEventListener('click', () => {
         convId = c.id;
         convName = c.name;
         convPhone = c.phone;
+        convEmail = c.email || '';
+        convForm = Boolean(c.form);
         if(c.unread) setUnread(Math.max(0, unread - 1));
         render();
         schedule(0);
