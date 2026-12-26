@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.lasguaras.app" android:versionCode="14" android:versionName="2.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.lasguaras.app" android:versionCode="15" android:versionName="2.4">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <!-- Android 14 lo exige para programar la revisión de avisos que necesita red -->
@@ -7,6 +7,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+  <!-- Actualizarse desde la misma app -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <!-- Avisos al instante: conexión abierta en segundo plano -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
@@ -38,6 +40,7 @@
     <service android:name=".Avisos" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
     <!-- Con targetSdk 35 o más, Android limita "dataSync" a 6 horas: revisar antes de subirlo -->
     <service android:name=".Escucha" android:exported="false" android:foregroundServiceType="dataSync"/>
+    <receiver android:name=".Actualizador" android:exported="false"/>
     <receiver android:name=".Agenda" android:exported="false"/>
     <receiver android:name=".Recordatorio" android:exported="false"/>
     <receiver android:name=".AlEncender" android:exported="false">

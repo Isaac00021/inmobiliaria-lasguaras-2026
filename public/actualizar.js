@@ -17,5 +17,10 @@
     try{ sessionStorage.setItem('luego', '1'); }catch(e){ /* sin almacenamiento */ }
     box.remove();
   };
+  // desde la 2.4 la app descarga e instala sola, sin abrir el navegador
+  if(window.LasGuarasApp.instalarActualizacion){
+    box.querySelector('span').textContent = 'Tocá Actualizar y confirmá la instalación.';
+    box.querySelector('a').onclick = e => { e.preventDefault(); window.LasGuarasApp.instalarActualizacion(); };
+  }
   document.body.append(box);
 })();

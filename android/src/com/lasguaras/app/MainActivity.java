@@ -188,6 +188,16 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Descarga e instala la versión publicada, sin abrir el navegador. */
+        @JavascriptInterface
+        public void instalarActualizacion() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    Actualizador.iniciar(MainActivity.this);
+                }
+            });
+        }
+
         /** Para que la web sepa si hay un APK más nuevo que este. */
         @JavascriptInterface
         public int versionApp() {
