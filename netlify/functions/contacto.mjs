@@ -46,8 +46,7 @@ export default async (req) => {
     createdAt: at, lastAt: at, lastClientAt: at, lastFrom: 'client', lastText: (visit ? `📅 Visita ${when}. ${msg}` : `📋 ${interest}: ${msg}`).slice(0, 80),
   });
 
-  const sent = await avisarTelefono(new URL(req.url).origin);
-  console.log(`Aviso de ${visit ? 'visita' : 'contacto'}: ${sent ? 'ENVIADO' : 'NO ENVIADO'} (NTFY_TEMA ${(process.env.NTFY_TEMA || '').trim() ? 'configurado' : 'NO configurado'})`);
+  await avisarTelefono(new URL(req.url).origin);
   return json({ ok: true }, 201);
 };
 
