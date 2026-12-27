@@ -1,7 +1,7 @@
 // Dispositivos registrados del administrador.
 // El código de acceso llega por correo: se activa al crear en Netlify RESEND_API_KEY y CORREO_ADMIN.
 // Sin esas variables (ni NTFY_TEMA_ADMIN como alternativa), se entra solo con contraseña.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
 export const adminStore = () => getStore({ name: 'admin', consistency: 'strong' });
@@ -25,5 +25,44 @@ export async function deviceOk(req) {
   return Boolean(token && (await adminStore().get(`device/${hash(token)}`, { type: 'json' })));
 }
 
-// contraseña correcta Y dispositivo registrado
-export const esAdmin = async (req) => passwordOk(req.headers.get('x-admin-password')) && (await deviceOk(req));
+// Sesiones: la página y la app guardan un token que vence y se puede anular, no la contraseña.
+const DIAS = 60;
+const plazo = () => Date.now() + DIAS * 86_400_000;
+const claveSesion = (token) => `session/${hash(token)}`;
+const huellaClave = () => hash(process.env.ADMIN_PASSWORD || '');
+const esToken = (v) => /^s\.[0-9a-f]{64}$/.test(v || '');
+
+export async function crearSesion(deviceToken) {
+  const store = adminStore();
+  // de paso se borran las vencidas
+  const { blobs } = await store.list({ prefix: 'session/' });
+  await Promise.all(blobs.map(async ({ key }) => {
+    const s = await store.get(key, { type: 'json' });
+    if (!s || s.exp < Date.now()) await store.delete(key);
+  }));
+  const token = `s.${randomBytes(32).toString('hex')}`;
+  await store.setJSON(claveSesion(token), { pw: huellaClave(), device: deviceToken ? hash(deviceToken) : '', exp: plazo() });
+  return token;
+}
+
+// válida si no venció, no cambió la contraseña y viene del mismo dispositivo registrado
+export async function sesionOk(token, req) {
+  if (!esToken(token)) return false;
+  const store = adminStore();
+  const s = await store.get(claveSesion(token), { type: 'json' });
+  if (!s || s.exp < Date.now() || s.pw !== huellaClave()) return false;
+  if (codesEnabled() && (s.device !== hash(req.headers.get('x-device-token') || '') || !(await deviceOk(req)))) return false;
+  // mientras se use, se renueva (como mucho una vez al día)
+  if (s.exp < plazo() - 86_400_000) await store.setJSON(claveSesion(token), { ...s, exp: plazo() });
+  return true;
+}
+
+export async function cerrarSesion(token) {
+  if (esToken(token)) await adminStore().delete(claveSesion(token));
+}
+
+// sesión válida, o contraseña correcta Y dispositivo registrado
+export const esAdmin = async (req) => {
+  const value = req.headers.get('x-admin-password');
+  return (await sesionOk(value, req)) || (passwordOk(value) && (await deviceOk(req)));
+};

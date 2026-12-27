@@ -1,8 +1,8 @@
 /* Guarda lo último que se vio para mostrarlo sin internet. Siempre intenta primero la red. */
-const CACHE = 'guaras-v4';
+const CACHE = 'guaras-v5';
 const FOTOS = 'guaras-fotos-v1';
 const MAX_FOTOS = 150;
-const BASE = ['/', '/chat.css', '/responsive.css', '/chat.js', '/extras.js', '/mas.js', '/panel.js', '/actualizar.js',
+const BASE = ['/', '/estilos.css', '/principal.js', '/manifest.json', '/chat.css', '/responsive.css', '/chat.js', '/extras.js', '/mas.js', '/panel.js', '/actualizar.js',
   '/toques.js', '/expedientes.js', '/clientes.js', '/informe.js', '/app.js', '/finanzas.js', '/logo.jpg', '/logo-mini.jpg', '/intro.webp', '/whatsapp.svg', '/api/properties'];
 
 self.addEventListener('install', e => {

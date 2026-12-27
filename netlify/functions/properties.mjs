@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { purgarCatalogo, CACHE_CATALOGO } from '../lib/cache.mjs';
 import { esAdmin } from '../lib/admin.mjs';
 import { fotoStore, fotoUrl, guardarFotos, borrarFotos, MAX_FOTOS } from '../lib/fotos.mjs';
 
@@ -55,7 +56,7 @@ export default async (req) => {
       thumbs: (p.photos || []).map((photo, n) => fotoUrl(p, photo, n, true)),
     }));
     return new Response(JSON.stringify(light), {
-      headers: { 'Content-Type': 'application/json', ...cors },
+      headers: { 'Content-Type': 'application/json', ...CACHE_CATALOGO, ...cors },
     });
   }
 
@@ -87,6 +88,7 @@ export default async (req) => {
       const nuevas = libres > 0 ? await guardarFotos(id, (body.photos || []).slice(0, libres)) : [];
       const property = { ...old, photos: [...(old.photos || []), ...nuevas], updatedAt: Date.now() };
       await store.setJSON(id, property);
+      await purgarCatalogo();
       return new Response(JSON.stringify(property), { headers: { 'Content-Type': 'application/json', ...cors } });
     }
 
@@ -126,6 +128,7 @@ export default async (req) => {
 
     await store.setJSON(id, property);
     if (replaced) await borrarFotos(old?.photos);
+    await purgarCatalogo();
     return new Response(JSON.stringify(property), {
       status: old ? 200 : 201,
       headers: { 'Content-Type': 'application/json', ...cors },
@@ -150,6 +153,7 @@ export default async (req) => {
     const gone = await store.get(id, { type: 'json' });
     await store.delete(id);
     await borrarFotos(gone?.photos);
+    await purgarCatalogo();
     return new Response(JSON.stringify({ ok: true }), {
       headers: { 'Content-Type': 'application/json', ...cors },
     });

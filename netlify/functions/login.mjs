@@ -1,7 +1,7 @@
 // Inicio de sesión del administrador y registro de dispositivos.
 // La contraseña vive en la variable de entorno ADMIN_PASSWORD de Netlify, nunca en el código.
 import { randomBytes, randomInt } from 'node:crypto';
-import { adminStore, hash, codeTopic, mailConfig, codesEnabled, passwordOk, deviceOk, esAdmin } from '../lib/admin.mjs';
+import { adminStore, hash, codeTopic, mailConfig, codesEnabled, passwordOk, deviceOk, esAdmin, crearSesion, sesionOk, cerrarSesion } from '../lib/admin.mjs';
 
 const CODE_MINUTES = 10;
 const MAX_TRIES = 5;       // intentos por código
@@ -68,6 +68,12 @@ export default async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   const store = adminStore();
 
+  // Cerrar sesión: el token deja de servir
+  if (req.method === 'DELETE' && new URL(req.url).searchParams.has('sesion')) {
+    await cerrarSesion(req.headers.get('x-admin-password'));
+    return json({ ok: true });
+  }
+
   // Lista y borrado de dispositivos: solo un administrador ya registrado
   if (req.method === 'GET' || req.method === 'DELETE') {
     if (!codesEnabled() || !(await esAdmin(req))) return json({ error: 'No autorizado' }, 401);
@@ -91,8 +97,9 @@ export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
   const { password, code, sendCode: wantsCode, name } = (await req.json().catch(() => null)) || {};
+  if (await sesionOk(password, req)) return json({ ok: true });
   if (!passwordOk(password)) return json({ ok: false }, 401);
-  if (await deviceOk(req)) return json({ ok: true });
+  if (await deviceOk(req)) return json({ ok: true, session: await crearSesion(req.headers.get('x-device-token')) });
 
   if (code) {
     const pending = await store.get('code', { type: 'json' });
@@ -106,7 +113,7 @@ export default async (req) => {
     const token = randomBytes(32).toString('hex');
     await store.setJSON(`device/${hash(token)}`, { name: String(name || 'Dispositivo').slice(0, 60), createdAt: Date.now() });
     await store.delete('code');
-    return json({ ok: true, device: token });
+    return json({ ok: true, device: token, session: await crearSesion(token) });
   }
 
   const error = wantsCode ? await sendCode(store) : null;

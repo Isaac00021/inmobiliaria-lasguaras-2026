@@ -1,6 +1,7 @@
 // Copias de seguridad: solo el administrador
 import { esAdmin } from '../lib/admin.mjs';
 import { crearRespaldo, listarRespaldos, leerRespaldo, recuperar } from '../lib/respaldo.mjs';
+import { purgarCatalogo } from '../lib/cache.mjs';
 
 const ID = /^(semanal|manual)\/[0-9T:.-]+Z$/;
 const json = (data, status = 200) =>
@@ -25,7 +26,9 @@ export default async (req) => {
   }
   const copia = ID.test(id) ? await leerRespaldo(id) : null;
   if (!copia) return json({ error: 'Esa copia no existe' }, 404);
-  return json(await recuperar(copia));
+  const resultado = await recuperar(copia);
+  await purgarCatalogo();
+  return json(resultado);
 };
 
 export const config = { path: '/api/respaldo' };
