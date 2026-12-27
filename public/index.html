@@ -19,7 +19,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="logo.jpg">
+<link rel="icon" href="logo-mini.jpg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "RealEstateAgent", "name": "Inmobiliaria Las Guaras", "url": "https://inmobiliarialasguaras.netlify.app/", "logo": "https://inmobiliarialasguaras.netlify.app/logo.jpg", "image": "https://inmobiliarialasguaras.netlify.app/portada.jpg", "telephone": ["+504 9430-8708", "+504 9681-2805"], "email": "info@lasguaras.com", "address": {"@type": "PostalAddress", "addressLocality": "San Pedro Sula", "addressRegion": "Cortés", "addressCountry": "HN"}, "areaServed": {"@type": "Country", "name": "Honduras"}, "openingHoursSpecification": {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], "opens": "08:00", "closes": "18:00"}, "sameAs": ["https://www.facebook.com/imobilarialas.guaras/", "https://www.instagram.com/inmobiliarialasguaras", "https://www.tiktok.com/@inmobiliarialasguarashn"]}</script>
 <style>
   /* ============ TOKENS ============ */
   :root{
@@ -588,7 +589,7 @@
 <header id="siteHeader">
   <nav class="nav">
     <a href="#inicio" class="brand">
-      <img src="logo.jpg" alt="Logo Inmobiliaria Las Guaras">
+      <img src="logo-mini.jpg" alt="Logo Inmobiliaria Las Guaras">
       <div class="brand-text">
         <span class="b1">INMOBILIARIA</span>
         <span class="b2">LAS GUARAS</span>
@@ -915,9 +916,10 @@
         <h3>Contanos tu experiencia</h3>
         <p class="testi-form-sub">Tu opinión ayuda a otras familias a decidir con confianza.</p>
 
-        <div class="form-msg ok" id="testiMsg">✅ ¡Gracias! Tu testimonio fue agregado y enviado a nuestro equipo.</div>
+        <div class="form-msg ok" id="testiMsg">✅ ¡Gracias! Lo recibimos. Aparecerá cuando nuestro equipo lo revise.</div>
 
         <form id="testiForm" novalidate>
+          <input type="text" id="tWeb" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">
           <div class="form-row">
             <div class="form-group" id="grpTName">
               <label for="tName">Tu nombre</label>
@@ -968,7 +970,7 @@
           </div>
 
           <div class="testi-form-actions">
-            <button type="submit" class="btn btn-primary">Publicar mi testimonio</button>
+            <button type="submit" class="btn btn-primary">Enviar mi testimonio</button>
             <button type="button" class="btn btn-outline-dark" id="testiCancel">Cancelar</button>
           </div>
         </form>
@@ -1090,7 +1092,7 @@
     <div class="footer-grid">
       <div>
         <div class="footer-brand">
-          <img src="logo.jpg" alt="Logo Las Guaras">
+          <img src="logo-mini.jpg" alt="Logo Las Guaras">
           <b>Inmobiliaria Las Guaras</b>
         </div>
         <p style="font-size:14px; color:rgba(255,255,255,0.6); max-width:280px;">Casas y terrenos en toda Honduras, con la confianza de una marca que vuela alto.</p>
@@ -1218,9 +1220,13 @@
         <textarea id="pDesc" placeholder="Describí la propiedad..."></textarea>
       </div>
       <div class="form-group">
-        <label for="pPhotos">Fotos (hasta 6)</label>
+        <label for="pPhotos">Fotos (hasta 15)</label>
         <input type="file" id="pPhotos" accept="image/*" multiple>
         <div class="char-count" id="pPhotosCount">Ninguna foto seleccionada</div>
+      </div>
+      <div class="form-group">
+        <label for="pVideo">Video o recorrido (enlace, opcional)</label>
+        <input type="url" id="pVideo" placeholder="https://youtube.com/... o TikTok, Facebook, Instagram">
       </div>
       <button type="submit" class="btn btn-primary btn-block" id="propFormSubmit">Publicar propiedad</button>
     </form>
@@ -1377,7 +1383,7 @@ function cardHTML(p){
       </div>
       <button class="btn btn-outline-dark btn-sm prop-cta" data-detail="${esc(p.id)}">Ver detalles</button>
       ${p.operation !== 'renta' && p.price > 0 && p.status !== 'vendida' ? `<button class="btn btn-gold btn-sm" data-calc="${esc(p.id)}">🧮 Calcular cuota</button>` : ''}
-      ${adminMode ? `<button class="btn btn-primary btn-sm" data-publicar="${esc(p.id)}">📣 Publicar en redes</button>` : p.status !== 'vendida' ? `<button class="btn btn-outline-dark btn-sm" data-visita="${esc(p.id)}">📅 Agendar visita</button>` : ''}
+      ${adminMode ? `<button class="btn btn-primary btn-sm" data-publicar="${esc(p.id)}">📣 Publicar en redes</button><button type="button" class="btn btn-outline-dark btn-sm" data-informe="${esc(p.id)}">📊 Informe al propietario</button>` : p.status !== 'vendida' ? `<button class="btn btn-outline-dark btn-sm" data-visita="${esc(p.id)}">📅 Agendar visita</button>` : ''}
       ${adminMode ? '' : `<button class="btn btn-primary btn-sm" data-chat="${esc(p.id)}">💬 Consultar en chat en vivo</button>`}
     </div>
   `;
@@ -1623,8 +1629,18 @@ propForm.addEventListener('submit', async (e)=>{
   submitBtn.textContent = 'Subiendo fotos...';
 
   try{
-    const files = Array.from(pPhotos.files).slice(0, 6);
-    const photos = await Promise.all(files.map(f => compressImage(f)));
+    const files = Array.from(pPhotos.files).slice(0, 15);
+    const photos = [];
+    for(const f of files) photos.push(await compressImage(f)); // de una en una, para no agotar la memoria del teléfono
+    // el servidor recibe hasta 6 MB por envío: las fotos van en tandas
+    const batches = [[]];
+    let size = 0;
+    for(const photo of photos){
+      const n = photo.full.length + photo.thumb.length;
+      if(batches.at(-1).length && size + n > 4000000){ batches.push([]); size = 0; }
+      batches.at(-1).push(photo);
+      size += n;
+    }
 
     const payload = {
       title: document.getElementById('pTitle').value.trim(),
@@ -1637,8 +1653,10 @@ propForm.addEventListener('submit', async (e)=>{
       baths: document.getElementById('pBaths').value,
       area: document.getElementById('pArea').value.trim(),
       description: document.getElementById('pDesc').value.trim(),
-      photos
+      video: document.getElementById('pVideo').value.trim(),
+      photos: batches[0]
     };
+    if(payload.video && !payload.video.startsWith('https://')){ showToast('El enlace del video debe empezar con https://'); return; }
 
     const query = editingId ? `?id=${encodeURIComponent(editingId)}` : '';
     const res = await fetch(`${API_BASE}/properties${query}`, {
@@ -1647,15 +1665,25 @@ propForm.addEventListener('submit', async (e)=>{
       body: JSON.stringify(payload)
     });
     if(!res.ok) throw new Error('Error al publicar');
+    const saved = await res.json().catch(() => null);
+    const savedId = editingId || saved?.id;
+    let missing = false;
+    for(const batch of batches.slice(1)){
+      const more = await fetch(`${API_BASE}/properties?id=${encodeURIComponent(savedId)}`, {
+        method:'PUT',
+        headers:{ 'Content-Type':'application/json', 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() },
+        body: JSON.stringify({ append:true, photos:batch })
+      }).catch(() => null);
+      if(!more?.ok){ missing = true; break; }
+    }
     if(!editingId){
-      const saved = await res.json().catch(() => null);
-      document.dispatchEvent(new CustomEvent('propiedad-publicada', { detail:{ ...payload, photos:undefined, id: saved?.id || saved?.property?.id } }));
+      document.dispatchEvent(new CustomEvent('propiedad-publicada', { detail:{ ...payload, photos:undefined, id: savedId } }));
     }
 
     propForm.reset();
     pPhotosCount.textContent = 'Ninguna foto seleccionada';
     propFormOverlay.classList.remove('open');
-    showToast(editingId ? 'Cambios guardados ✅' : '¡Propiedad publicada con éxito! 🎉');
+    showToast(missing ? 'Se guardó, pero faltaron fotos. Editala y volvé a elegirlas.' : editingId ? 'Cambios guardados ✅' : '¡Propiedad publicada con éxito! 🎉');
     await loadProperties();
   }catch(err){
     showToast('No se pudo guardar. Verificá tu conexión o que el sitio esté en Netlify.');
@@ -1737,6 +1765,7 @@ const modalBox = document.getElementById('modalBox');
 function openModal(id){
   const p = PROPERTIES.find(x=>String(x.id)===String(id));
   if(!p) return;
+  modalBox.dataset.prop = p.id;
   const photos = p.photos || [];
   const cover = photos.length
     ? `<img id="modalPhoto" src="${esc(photos[0])}" alt="${esc(p.title)}">${photos.length > 1
@@ -1752,6 +1781,7 @@ function openModal(id){
     <div class="prop-price">${priceLabel} <span style="font-size:13px; color:var(--ink-soft); font-weight:700;">· ${opLabel}</span></div>
     <div class="prop-loc" style="margin-bottom:14px;">📍 ${esc(p.location || '')}</div>
     <p class="modal-desc">${esc(p.description || '')}</p>
+    ${/^https:\/\//.test(p.video || '') ? `<a class="btn btn-gold btn-block" style="margin-bottom:14px" href="${esc(p.video)}" target="_blank" rel="noopener">🎥 Ver video o recorrido</a>` : ''}
     <ul class="modal-features">
       ${p.beds ? `<li>${p.beds} habitaciones</li>` : ''}
       ${p.baths ? `<li>${p.baths} baños</li>` : ''}
@@ -1762,7 +1792,7 @@ function openModal(id){
       ${p.operation !== 'renta' && p.price > 0 && p.status !== 'vendida' ? '<button class="btn btn-gold" id="modalCalcBtn">🧮 Calcular cuota</button>' : ''}
       ${adminMode ? '' : '<button class="btn btn-gold" id="modalChatBtn">💬 Consultar en chat en vivo</button>'}
       <a href="${shareLink(p)}" target="_blank" rel="noopener" class="btn btn-outline-dark">📤 Compartir</a>
-      ${adminMode ? `<button class="btn btn-primary" data-publicar="${esc(p.id)}">📣 Publicar en redes</button>` : p.status !== 'vendida' ? `<button class="btn btn-outline-dark" data-visita="${esc(p.id)}">📅 Agendar visita</button>` : ''}
+      ${adminMode ? `<button class="btn btn-primary" data-publicar="${esc(p.id)}">📣 Publicar en redes</button><button type="button" class="btn btn-outline-dark" data-informe="${esc(p.id)}">📊 Informe al propietario</button>` : p.status !== 'vendida' ? `<button class="btn btn-outline-dark" data-visita="${esc(p.id)}">📅 Agendar visita</button>` : ''}
       <button type="button" class="btn btn-outline-dark" data-ficha="${esc(p.id)}">📄 Ficha PDF</button>
       <button class="btn btn-outline-dark" id="modalCloseBtn">Cerrar</button>
     </div>
@@ -2006,6 +2036,7 @@ calcCta.addEventListener('click', (e)=>{
   e.preventDefault();
   const waMsg = calcCta.getAttribute('data-wa') || '';
   window.open(`https://wa.me/${WHATSAPP_NUMBERS.ventas}?text=${waMsg}`, '_blank', 'noopener');
+  contarToque('whatsapp');
 });
 
 calculateLoan();
@@ -2108,27 +2139,14 @@ paintStars(selectedStars);
 /* contador de caracteres */
 tText.addEventListener('input', ()=>{ tCount.textContent = tText.value.length; });
 
-/* guardar testimonios del navegador (si está disponible) */
-function loadSavedTestimonials(){
-  try{
-    const saved = JSON.parse(localStorage.getItem('guaras_testimonios') || '[]');
-    if(Array.isArray(saved) && saved.length){
-      saved.forEach(t => TESTIMONIALS.push(t));
-      renderTesti();
-    }
-  }catch(err){ /* almacenamiento no disponible: seguimos sin guardar */ }
-}
-function saveTestimonial(t){
-  try{
-    const saved = JSON.parse(localStorage.getItem('guaras_testimonios') || '[]');
-    saved.push(t);
-    localStorage.setItem('guaras_testimonios', JSON.stringify(saved));
-  }catch(err){ /* si falla, el testimonio igual se muestra en esta sesión */ }
-}
-loadSavedTestimonials();
+/* los aprobados por el equipo se suman a los de siempre */
+fetch(`${API_BASE}/testimonios`).then(r => r.ok ? r.json() : []).then(list => {
+  list.forEach((t, i) => TESTIMONIALS.push({ name:t.name, role:t.role, stars:t.stars, text:`“${t.text}”`, color:AVATAR_COLORS[i % AVATAR_COLORS.length] }));
+  if(list.length) renderTesti();
+}).catch(()=>{});
 
 /* envío del testimonio */
-testiForm.addEventListener('submit', (e)=>{
+testiForm.addEventListener('submit', async (e)=>{
   e.preventDefault();
   const name = document.getElementById('tName').value.trim();
   const role = document.getElementById('tRole').value;
@@ -2138,46 +2156,30 @@ testiForm.addEventListener('submit', (e)=>{
   let valid = true;
   setInvalid('grpTName', name.length < 2); if(name.length < 2) valid = false;
   setInvalid('grpTText', text.length < 10); if(text.length < 10) valid = false;
-
   if(!valid){ showToast('Revisá los campos marcados en rojo'); return; }
 
-  /* agregar al carrusel */
-  const nuevo = {
-    name: name,
-    role: `${role} en ${city}`,
-    text: `“${text}”`,
-    color: AVATAR_COLORS[TESTIMONIALS.length % AVATAR_COLORS.length],
-    stars: selectedStars,
-    isNew: true
-  };
-  TESTIMONIALS.push(nuevo);
-  saveTestimonial(nuevo);
-
-  /* mostrar el nuevo testimonio de inmediato */
-  clearInterval(testiAuto);
-  testiIndex = TESTIMONIALS.length - 1;
-  renderTesti();
-  testiAuto = setInterval(()=>{ testiIndex = (testiIndex + 1) % TESTIMONIALS.length; renderTesti(); }, 7000);
-
-  /* enviar copia al equipo por WhatsApp */
-  const waText =
-`Nuevo testimonio para Inmobiliaria Las Guaras:
-Nombre: ${name}
-Experiencia: ${role} en ${city}
-Calificación: ${'★'.repeat(selectedStars)} (${selectedStars}/5)
-Testimonio: ${text}`;
-  window.open(`https://wa.me/${WHATSAPP_NUMBERS.ventas}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener');
-
-  testiMsg.classList.add('show');
-  testiForm.reset();
-  selectedStars = 5; paintStars(5); tCount.textContent = '0';
-  showToast('¡Gracias por tu testimonio! 🎉');
-  setTimeout(()=>{
-    testiMsg.classList.remove('show');
-    testiFormCard.classList.remove('open');
-    testiToggle.textContent = '✍️ Dejá tu testimonio';
-  }, 4500);
-  document.getElementById('testimonios').scrollIntoView({behavior:'smooth'});
+  const send = testiForm.querySelector('[type="submit"]');
+  send.disabled = true;
+  try{
+    const res = await fetch(`${API_BASE}/testimonios`, {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ name, text, stars:selectedStars, role:`${role} en ${city}`, web:document.getElementById('tWeb').value })
+    });
+    if(!res.ok) throw new Error('error');
+    testiMsg.classList.add('show');
+    testiForm.reset();
+    selectedStars = 5; paintStars(5); tCount.textContent = '0';
+    showToast('¡Gracias por tu testimonio! 🎉');
+    setTimeout(()=>{
+      testiMsg.classList.remove('show');
+      testiFormCard.classList.remove('open');
+      testiToggle.textContent = '✍️ Dejá tu testimonio';
+    }, 5000);
+  }catch(err){
+    showToast('No se pudo enviar. Revisá tu internet e intentá de nuevo.');
+  }finally{
+    send.disabled = false;
+  }
 });
 
 /* ==================================================================
@@ -2255,6 +2257,7 @@ Mensaje: ${msg}`;
   showToast('Abriendo WhatsApp...');
   /* se abre de inmediato: con una pausa, algunos navegadores bloquean la ventana */
   window.open(waUrl, '_blank', 'noopener');
+  contarToque('whatsapp');
   form.reset();
 });
 
@@ -2401,5 +2404,10 @@ if(/Android/i.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent)){
 <script src="mas.js"></script>
 <script src="panel.js"></script>
 <script src="actualizar.js"></script>
+<script src="expedientes.js"></script>
+<script src="clientes.js"></script>
+<script src="informe.js"></script>
+<script src="toques.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

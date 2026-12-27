@@ -50,6 +50,10 @@
     const max = Math.max(1, ...perDay);
     const week = perDay.slice(7).reduce((a, b) => a + b, 0);
     const visits = [...pending, ...next];
+    // contactados sin movimiento hace 3 días o más, el más olvidado primero
+    const lastMove = c => Math.max(c.lastAt || 0, c.estadoAt || 0, c.seguimientoAt || 0, c.visitaAt || 0);
+    const cold = open.filter(c => c.estado === 'contactado' && !c.needsHuman && +now - lastMove(c) >= 3 * 864e5)
+      .sort((a, b) => lastMove(a) - lastMove(b));
     const status = s => PROPERTIES.filter(p => (['reservada','vendida'].includes(p.status) ? p.status : 'disponible') === s).length;
     const top = PROPERTIES.map(p => [p.title, Number(views[p.id]) || 0]).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
@@ -59,8 +63,11 @@
         ${tile(pending.length, 'Visitas por confirmar', true)}
         ${tile(next.filter(c => c.visit.date <= inWeek).length, 'Visitas en 7 días')}
         ${tile(week, 'Contactos nuevos en 7 días')}
+        ${tile(cold.length, 'Por dar seguimiento', true)}
       </div>
       <section><h4>Esperan tu respuesta</h4>${waiting.length ? waiting.map(c => `<div class="pa-row"><span><b>${esc(c.name)}</b><small>${esc(c.lastText)}</small></span>${whatsapp(c)}</div>`).join('') : empty('Estás al día.')}</section>
+      <section class="pa-llamar"></section>
+      <section><h4>Dar seguimiento</h4>${cold.length ? cold.map((c, i) => `<div class="pa-row"><span><b>${esc(c.name)}</b><small>${Math.floor((+now - lastMove(c)) / 864e5)} días sin seguimiento · ${esc(c.lastText)}</small></span>${whatsapp(c)}<button type="button" class="btn btn-outline-dark btn-sm" data-seguido="${i}">Ya le escribí</button><button type="button" class="btn btn-outline-dark btn-sm" data-cerrar="${i}">Cerrar</button></div>`).join('') : empty('Nadie se está quedando atrás.')}</section>
       <section><h4>Visitas</h4>${visits.length ? visits.map((c, i) => `<div class="pa-row"><span><b>${short(c.visit.date)} ${esc(c.visit.time)} · ${esc(c.name)}</b><small>${c.visit.confirmada ? '✅ Confirmada' : '⏳ Sin confirmar'}</small></span><button type="button" class="btn btn-outline-dark btn-sm" data-visit="${i}">Responder</button><button type="button" class="btn btn-outline-dark btn-sm" data-borrar="${i}">Borrar</button>${whatsapp(c)}</div>`).join('') : empty('No hay visitas próximas.')}</section>
       <section><h4>Contactos nuevos por día</h4>
         <div class="pa-chart">${perDay.map((n, i) => `<button type="button" title="${short(days[i])}: ${n}" aria-label="${short(days[i])}: ${n}" data-day="${short(days[i])}: ${n} ${n === 1 ? 'contacto' : 'contactos'}"><em>${n || ''}</em><i style="height:${n / max * 100}px"></i></button>`).join('')}</div>
@@ -70,14 +77,69 @@
       <section><h4>Propiedades</h4>
         <div class="pa-tiles">${tile(status('disponible'), 'Disponibles')}${tile(status('reservada'), 'Reservadas')}${tile(status('vendida'), 'Vendidas o rentadas')}</div>
         <h5>Las más vistas</h5>${top.length ? bars(top) : empty('Todavía no hay propiedades.')}</section>
+      <section class="pa-toques"></section>
+      <section class="pa-testi"></section>
       <section class="pa-backups"></section>`;
+    testimonios();
+    llamadas();
+    toques();
     backups();
 
+    const follow = async (b, body) => {
+      b.disabled = true;
+      try{ await api('', { method:'PATCH', body: JSON.stringify(body) }); await load(); }
+      catch(e){ b.disabled = false; showToast('No se pudo completar. Intentá de nuevo.'); }
+    };
+    view.querySelectorAll('[data-seguido]').forEach(b => b.onclick = () => follow(b, { conv: cold[b.dataset.seguido].id, seguimiento:true }));
+    view.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => {
+      const c = cold[b.dataset.cerrar];
+      if(confirm(`¿Cerrar el seguimiento de ${c.name}?`)) follow(b, { conv: c.id, estado:'cerrado' });
+    });
     view.querySelectorAll('[data-visit]').forEach(b => b.onclick = () =>
       document.dispatchEvent(new CustomEvent('visita-admin', { detail:{ c: visits[b.dataset.visit], api } })));
     view.querySelectorAll('[data-borrar]').forEach(b => b.onclick = () =>
       document.dispatchEvent(new CustomEvent('borrar-visita', { detail:{ c: visits[b.dataset.borrar], api, done: load } })));
     view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => view.querySelector('.pa-picked').textContent = b.dataset.day);
+  }
+
+  async function llamadas(){
+    const box = view.querySelector('.pa-llamar');
+    let list;
+    try{ list = await api('', {}, '/clientes'); }
+    catch(e){ box.innerHTML = '<h4>Llamar hoy</h4>' + empty('No se pudo cargar.'); return; }
+    const due = list.filter(c => c.nextCall && c.nextCall <= day(new Date()));
+    box.innerHTML = '<h4>Llamar hoy</h4>' + (due.map(c => `<div class="pa-row"><span><b>${esc(c.name)}</b><small>${esc(c.phone)} · ${esc(c.notes)}</small></span>${whatsapp(c)}</div>`).join('') || empty('No tenés llamadas pendientes.'));
+  }
+
+  async function testimonios(){
+    const box = view.querySelector('.pa-testi');
+    let list;
+    try{ list = await api('?todos=1', {}, '/testimonios'); }
+    catch(e){ box.innerHTML = '<h4>Testimonios</h4>' + empty('No se pudieron cargar.'); return; }
+    list.sort((a, b) => Number(a.aprobado) - Number(b.aprobado));
+    box.innerHTML = '<h4>Testimonios</h4>' + (list.map(t => `<div class="pa-row"><span><b style="white-space:normal">${'★'.repeat(t.stars)} ${esc(t.name)}${t.aprobado ? ' · publicado' : ' · por revisar'}</b><small style="white-space:normal">${esc(t.role)}: ${esc(t.text)}</small></span>
+      ${t.aprobado ? '' : `<button type="button" class="btn btn-primary btn-sm" data-aprobar="${esc(t.id)}">Publicar</button>`}<button type="button" class="btn btn-outline-dark btn-sm" data-quitar="${esc(t.id)}">Borrar</button></div>`).join('') || empty('No hay testimonios nuevos.'));
+    const run = async (id, method) => {
+      try{ await api('?id=' + encodeURIComponent(id), { method }, '/testimonios'); await testimonios(); }
+      catch(e){ showToast('No se pudo completar. Intentá de nuevo.'); }
+    };
+    box.querySelectorAll('[data-aprobar]').forEach(b => b.onclick = () => run(b.dataset.aprobar, 'PATCH'));
+    box.querySelectorAll('[data-quitar]').forEach(b => b.onclick = () => { if(confirm('¿Borrar este testimonio?')) run(b.dataset.quitar, 'DELETE'); });
+  }
+
+  async function toques(){
+    const box = view.querySelector('.pa-toques');
+    let data;
+    try{ data = await api('?toques=1', {}, '/views'); }
+    catch(e){ box.innerHTML = '<h4>WhatsApp y visitas</h4>' + empty('No se pudieron cargar.'); return; }
+    const all = Object.values(data);
+    const total = k => all.reduce((n, x) => n + (x[k] || 0), 0);
+    const title = id => PROPERTIES.find(p => String(p.id) === id)?.title;
+    const rows = k => Object.entries(data).map(([id, x]) => [title(id), x[k] || 0]).filter(r => r[0] && r[1]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    box.innerHTML = `<h4>WhatsApp y visitas</h4>
+      <div class="pa-tiles">${tile(total('whatsapp'), 'Toques a WhatsApp')}${tile(total('visita'), 'Visitas pedidas')}</div>
+      <h5>Propiedades con más toques a WhatsApp</h5>${rows('whatsapp').length ? bars(rows('whatsapp')) : empty('Todavía no hay datos.')}
+      <h5>Propiedades con más visitas pedidas</h5>${rows('visita').length ? bars(rows('visita')) : empty('Todavía no hay datos.')}`;
   }
 
   // la app de Android (WebView) no permite descargar archivos
@@ -137,7 +199,7 @@
   const devices = document.getElementById('devicesList');
   const giveBack = () => { devices.hidden = true; bar.append(devices); };
   // orden de las herramientas: primero lo del día a día, al final lo técnico
-  const order = ['Agenda', 'Interesados', 'Ventas', 'Propietarios', 'dispositivos', 'respaldo'];
+  const order = ['Agenda', 'Clientes', 'Interesados', 'Expedientes', 'Comisiones', 'Ventas', 'Propietarios', 'dispositivos', 'respaldo'];
   const rank = b => { const i = order.findIndex(word => b.textContent.includes(word)); return i < 0 ? order.length : i; };
 
   button.onclick = () => {

@@ -135,6 +135,15 @@ export default async (req) => {
       return json({ ok: true });
     }
 
+    // "Ya le escribí": reinicia la cuenta de días sin seguimiento
+    if (body.seguimiento === true) {
+      if (!ID_RE.test(id)) return json({ error: 'Datos no válidos' }, 400);
+      const conv = await store.get(`c/${id}`, { type: 'json' });
+      if (!conv) return json({ error: 'La conversación no existe' }, 404);
+      await store.setJSON(`c/${id}`, { ...conv, seguimientoAt: Date.now() });
+      return json({ ok: true });
+    }
+
     // Confirmar una visita o proponer otra hora
     if (body.visit) {
       const { date = '', time = '', confirmada } = body.visit;
@@ -158,7 +167,7 @@ export default async (req) => {
       await free(conv);
       if (conv.visit) conv.visit.confirmada = false;
     }
-    await store.setJSON(`c/${id}`, { ...conv, estado: body.estado });
+    await store.setJSON(`c/${id}`, { ...conv, estado: body.estado, estadoAt: Date.now() });
     if (conv.visit) {
       await avisarAgenda();
       if (conv.app) await avisarCliente(id); // para que se quite su recordatorio

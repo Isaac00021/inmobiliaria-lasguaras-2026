@@ -46,7 +46,7 @@ public class Avisos extends JobService {
         Agenda.cancelar(c);
         ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(TRABAJO);
         NotificationManager avisos = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        for (int numero : new int[] { TRABAJO, 4, 5 }) avisos.cancel(numero);
+        for (int numero : new int[] { TRABAJO, 4, 5, 8, 9 }) avisos.cancel(numero);
     }
 
     @Override
@@ -182,6 +182,12 @@ public class Avisos extends JobService {
         } else if ("propietario".equals(tipo)) {
             mostrar(c, 7, "propietarios", "Propietarios", "Las Guaras: un propietario ofrece su casa",
                 "Tocá para ver los datos y las fotos");
+        } else if ("llamar".equals(tipo)) {
+            mostrar(c, 8, "llamadas", "Llamadas pendientes", "Las Guaras: tenés clientes por llamar",
+                "Tocá para ver a quiénes");
+        } else if ("testimonio".equals(tipo)) {
+            mostrar(c, 9, "testimonios", "Testimonios", "Las Guaras: nuevo testimonio",
+                "Tocá para revisarlo en el Panel");
         } else if ("contacto".equals(tipo)) {
             mostrar(c, 5, "formularios", "Formulario de contacto", "Las Guaras: nuevo formulario de contacto",
                 "Tocá para verlo");
@@ -196,7 +202,8 @@ public class Avisos extends JobService {
             throws Exception {
         Notification.Builder aviso = base(c, canal, nombre, 4);
         boolean agenda = "visitas".equals(canal) || "solicitudes".equals(canal);
-        aviso.setContentIntent(abrir(c, agenda ? "?abrir=agenda" : "propietarios".equals(canal) ? "?abrir=propietarios" : "?abrir=chat"))
+        aviso.setContentIntent(abrir(c, agenda ? "?abrir=agenda" : "propietarios".equals(canal) ? "?abrir=propietarios"
+                : "llamadas".equals(canal) ? "?abrir=clientes" : "testimonios".equals(canal) ? "?abrir=panel" : "?abrir=chat"))
             .setSmallIcon(icono(c, "ic_aviso"))
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), icono(c, "logo_aviso")))
             .setColor(0xFFE4231C)

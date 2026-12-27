@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
+import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -12,6 +13,10 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
@@ -39,8 +44,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Atajos.actualizar(this);
         web = new WebView(this);
-        setContentView(web);
+        // barra delgada arriba mientras carga la página
+        final ProgressBar barra = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        barra.setMax(100);
+        barra.setProgressTintList(ColorStateList.valueOf(0xFFE4231C));
+        FrameLayout marco = new FrameLayout(this);
+        marco.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        marco.addView(barra, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+            (int) (6 * getResources().getDisplayMetrics().density), Gravity.TOP));
+        setContentView(marco);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -81,6 +95,12 @@ public class MainActivity extends Activity {
 
         // Permite al administrador elegir fotos y muestra las ventanas de confirmación
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int avance) {
+                barra.setProgress(avance);
+                barra.setVisibility(avance < 100 ? View.VISIBLE : View.GONE);
+            }
+
             // Ventana de confirmación (borrar propiedades y conversaciones)
             @Override
             public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
@@ -166,7 +186,7 @@ public class MainActivity extends Activity {
 
     private void despuesDeFoto(int result) {
         if (result != RESULT_OK) tomadas.remove(tomadas.size() - 1);
-        if (result != RESULT_OK || tomadas.size() >= 6) {
+        if (result != RESULT_OK || tomadas.size() >= 15) {
             entregar(tomadas.isEmpty() ? null : tomadas.toArray(new Uri[0]));
             return;
         }
@@ -216,6 +236,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void guardarSesion(String clave, String dispositivo) {
             Sesion.guardar(MainActivity.this, clave, dispositivo);
+            Atajos.actualizar(MainActivity.this);
             Cliente.olvidar(MainActivity.this);
             try {
                 Avisos.programar(MainActivity.this);
@@ -334,6 +355,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void borrarSesion() {
             Sesion.borrar(MainActivity.this);
+            Atajos.actualizar(MainActivity.this);
             Avisos.cancelar(MainActivity.this);
             Escucha.detener(MainActivity.this);
         }

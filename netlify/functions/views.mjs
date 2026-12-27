@@ -8,6 +8,25 @@ export default async (req) => {
   const json = (data, status = 200) =>
     new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+  const params = new URL(req.url).searchParams;
+  const tipo = params.get('tipo');
+  const toques = getStore({ name: 'toques', consistency: 'strong' });
+
+  // toques a WhatsApp y visitas pedidas, por propiedad o "general"
+  if (req.method === 'POST' && tipo) {
+    const id = params.get('id') || 'general';
+    if (!['whatsapp', 'visita'].includes(tipo)) return json({ error: 'No válido' }, 400);
+    if (id !== 'general' && !(await getStore('properties').get(id, { type: 'json' }))) return json({ error: 'No existe' }, 404);
+    const total = (await toques.get(id, { type: 'json' })) || {};
+    await toques.setJSON(id, { ...total, [tipo]: (total[tipo] || 0) + 1 });
+    return json({ ok: true });
+  }
+  if (req.method === 'GET' && params.has('toques')) {
+    if (!(await esAdmin(req))) return json({ error: 'No autorizado' }, 401);
+    const { blobs } = await toques.list();
+    return json(Object.fromEntries(await Promise.all(blobs.map(async (b) => [b.key, await toques.get(b.key, { type: 'json' })]))));
+  }
+
   if (req.method === 'POST') {
     const id = new URL(req.url).searchParams.get('id') || '';
     if (!id || !(await getStore('properties').get(id, { type: 'json' }))) return json({ error: 'No existe' }, 404);

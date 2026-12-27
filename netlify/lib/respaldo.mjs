@@ -11,6 +11,9 @@ const store = () => getStore({ name: 'respaldos', consistency: 'strong' });
 const propiedades = () => getStore({ name: 'properties', consistency: 'strong' });
 const chat = () => getStore({ name: 'chat', consistency: 'strong' });
 const claves = async (s, prefix = '') => (await s.list({ prefix })).blobs.map((b) => b.key);
+const testimonios = () => getStore({ name: 'testimonios', consistency: 'strong' });
+const expedientes = () => getStore({ name: 'expedientes', consistency: 'strong' });
+const clientes = () => getStore({ name: 'clientes', consistency: 'strong' });
 const leer = (s, key) => s.get(key, { type: 'json' });
 
 export async function crearRespaldo(tipo) {
@@ -23,9 +26,15 @@ export async function crearRespaldo(tipo) {
     const mensajes = (await Promise.all((await claves(c, `m/${conv.id}/`)).map((k) => leer(c, k)))).filter(Boolean);
     convs.push({ conv, leido: await leer(c, `r/${conv.id}`), mensajes });
   }
+  const t = testimonios();
+  const opiniones = (await Promise.all((await claves(t)).map((k) => leer(t, k)))).filter(Boolean);
+  const ex = expedientes();
+  const tramites = await Promise.all((await claves(ex)).map(async (key) => ({ key, value: await leer(ex, key) })));
+  const cl = clientes();
+  const fichas = (await Promise.all((await claves(cl)).map((k) => leer(cl, k)))).filter(Boolean);
   const at = Date.now();
   const id = `${tipo}/${new Date(at).toISOString()}`;
-  await r.setJSON(`copia/${id}`, { at, propiedades: props, conversaciones: convs });
+  await r.setJSON(`copia/${id}`, { at, propiedades: props, conversaciones: convs, testimonios: opiniones, expedientes: tramites, clientes: fichas });
   await r.setJSON(`info/${id}`, { id, at, propiedades: props.length, conversaciones: convs.length });
   const viejas = (await claves(r, `info/${tipo}/`)).sort().slice(0, -GUARDAR[tipo]);
   for (const key of viejas) {
@@ -75,5 +84,11 @@ export async function recuperar(copia) {
     await c.setJSON(`c/${conv.id}`, restaurada);
     nConvs++;
   }
+  const t = testimonios();
+  for (const op of copia.testimonios || []) if (!(await leer(t, op.id))) await t.setJSON(op.id, op);
+  const ex = expedientes();
+  for (const { key, value } of copia.expedientes || []) if ((await leer(ex, key)) === null) await ex.setJSON(key, value);
+  const cl = clientes();
+  for (const f of copia.clientes || []) if (!(await leer(cl, f.id))) await cl.setJSON(f.id, f);
   return { propiedades: nProps, conversaciones: nConvs };
 }

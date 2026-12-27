@@ -223,6 +223,7 @@
     add(`xref\n0 6\n0000000000 65535 f \n${at.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
     return new Blob(parts, { type:'application/pdf' });
   }
+  window.pdfDeImagen = pdf;
   async function sheet(p){
     // la app no puede guardar archivos: se abre en el navegador ("http" hace que salga de la app)
     if(/; wv\)/.test(navigator.userAgent) && !window.LasGuarasApp?.archivoListo){ location.href = `http://${location.host}/?p=${encodeURIComponent(p.id)}&ficha=1`; return; }

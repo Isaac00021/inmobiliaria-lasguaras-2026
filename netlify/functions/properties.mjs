@@ -1,9 +1,10 @@
 import { getStore } from '@netlify/blobs';
 import { esAdmin } from '../lib/admin.mjs';
-import { fotoStore, fotoUrl, guardarFotos, borrarFotos } from '../lib/fotos.mjs';
+import { fotoStore, fotoUrl, guardarFotos, borrarFotos, MAX_FOTOS } from '../lib/fotos.mjs';
 
 export default async (req) => {
-  const store = getStore('properties');
+  // "strong": las fotos llegan en varias tandas y cada una debe ver la anterior
+  const store = getStore({ name: 'properties', consistency: 'strong' });
   const cors = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, x-admin-password, x-device-token',
@@ -80,6 +81,15 @@ export default async (req) => {
     }
     const id = old?.id || (globalThis.crypto?.randomUUID?.() ?? 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2));
 
+    // tanda extra de fotos: se agregan a las que ya tiene, sin tocar lo demás
+    if (old && body.append === true) {
+      const libres = MAX_FOTOS - (old.photos || []).length;
+      const nuevas = libres > 0 ? await guardarFotos(id, (body.photos || []).slice(0, libres)) : [];
+      const property = { ...old, photos: [...(old.photos || []), ...nuevas], updatedAt: Date.now() };
+      await store.setJSON(id, property);
+      return new Response(JSON.stringify(property), { headers: { 'Content-Type': 'application/json', ...cors } });
+    }
+
     // fotos nuevas van a su almacén; si no hay, se conservan (y las antiguas se mueven ahí)
     let photos = Array.isArray(body.photos) && body.photos.length ? await guardarFotos(id, body.photos) : [];
     const replaced = photos.length > 0;
@@ -104,6 +114,8 @@ export default async (req) => {
       baths: Number(body.baths) || 0,
       area: String(body.area || '').slice(0, 40),
       photos,
+      // solo enlaces https; si no llega el campo se conserva el que había
+      video: /^https:\/\/[^\s"'<>]+$/.test(body.video ?? old?.video ?? '') ? String(body.video ?? old.video).slice(0, 300) : '',
       createdAt: old?.createdAt || Date.now(),
       updatedAt: Date.now(),
     };

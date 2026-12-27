@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El chat es para todos; Agenda y Nueva propiedad se agregan al iniciar sesión el administrador (Atajos.java) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="chat" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/atajo_chat">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.lasguaras.app" android:targetClass="com.lasguaras.app.MainActivity" android:data="https://inmobiliarialasguaras.netlify.app/?atajo=chat"/>
+  </shortcut>
+</shortcuts>

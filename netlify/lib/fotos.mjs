@@ -24,9 +24,11 @@ async function guardar(id, full, thumb) {
   return `foto:${key}`;
 }
 
+export const MAX_FOTOS = 15;
+
 export async function guardarFotos(id, photos) {
   const saved = [];
-  for (const p of photos.slice(0, 6)) {
+  for (const p of photos.slice(0, MAX_FOTOS)) {
     const ref = typeof p === 'string' ? await guardar(id, p) : await guardar(id, p?.full, p?.thumb);
     if (ref) saved.push(ref);
   }

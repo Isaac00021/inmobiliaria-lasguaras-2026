@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Allow: /api/properties
+
+Sitemap: https://inmobiliarialasguaras.netlify.app/sitemap.xml

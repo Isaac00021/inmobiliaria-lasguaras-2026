@@ -101,6 +101,7 @@
       const sent = await res.json().catch(() => ({}));
       if(sent.conv) window.LasGuarasApp?.seguirConversacion?.(String(sent.conv), String(sent.at));
       close();
+      contarToque('visita', p.id);
       showToast('Solicitud enviada. Un asesor te confirma la visita.');
     };
   }
@@ -283,7 +284,8 @@
   };
 
   // al tocar un aviso de visita se abre la agenda (cuando la sesión ya está lista)
-  let pedirAgenda = new URLSearchParams(location.search).get('abrir') === 'agenda';
+  const enlace = new URLSearchParams(location.search);
+  let pedirAgenda = enlace.get('abrir') === 'agenda' || enlace.get('atajo') === 'agenda';
   const abrirAgenda = () => {
     if(!pedirAgenda) return;
     pedirAgenda = false;

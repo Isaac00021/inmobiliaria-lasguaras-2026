@@ -11,7 +11,7 @@ const page = (head, body, status = 200) =>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${head}
-<link rel="icon" href="/logo.jpg">
+<link rel="icon" href="/logo-mini.jpg">
 <style>
   body{margin:0;font-family:system-ui,sans-serif;background:#FFF8EC;color:#241E1B;line-height:1.6}
   header{background:#fff;border-bottom:1px solid #eee;padding:12px 16px}
@@ -29,7 +29,7 @@ ${head}
 a[href^="https://wa.me/"]::before{content:'';display:inline-block;width:1.15em;height:1.15em;margin-right:.35em;vertical-align:-.2em;background:currentColor;-webkit-mask:url(/whatsapp.svg) center/contain no-repeat;mask:url(/whatsapp.svg) center/contain no-repeat}
 </style>
 </head><body>
-<header><a href="/"><img src="/logo.jpg" alt="">Inmobiliaria Las Guaras</a></header>
+<header><a href="/"><img src="/logo-mini.jpg" alt="">Inmobiliaria Las Guaras</a></header>
 <main>${body}</main>
 <footer><a href="/#propiedades">Ver todas las propiedades</a> · <a href="/privacidad.html">Privacidad</a></footer>
 </body></html>`, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
@@ -78,6 +78,7 @@ ${sold ? '<meta name="robots" content="noindex">' : ''}
 <p>📍 ${esc(specs)}</p>
 ${photos.map((src, i) => `<img class="foto" src="${esc(src)}" alt="${esc(`${p.title}, foto ${i + 1}`)}"${i ? ' loading="lazy"' : ''}>`).join('\n')}
 <p class="desc">${esc(p.description)}</p>
+${/^https:\/\//.test(p.video || '') ? `<div class="botones"><a href="${esc(p.video)}" target="_blank" rel="noopener">🎥 Ver video o recorrido</a></div>` : ''}
 <div class="botones">
   ${sold ? '<a class="principal" href="/#propiedades">Ver otras propiedades</a>' : `<a class="principal" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola, me interesa la propiedad: ${p.title} ${url}`)}" target="_blank" rel="noopener">Consultar por WhatsApp</a>
   <a href="${esc(home + '&visita=1')}">📅 Agendar visita</a>
@@ -96,6 +97,12 @@ ${photos.map((src, i) => `<img class="foto" src="${esc(src)}" alt="${esc(`${p.ti
     fetch('/api/views?id=' + encodeURIComponent(id), { method:'POST' });
   }catch(e){}
 })();
+document.addEventListener('click', function(e){
+  var a = e.target.closest && e.target.closest('a[href^="https://wa.me/504"]');
+  if(!a) return;
+  try{ if(sessionStorage.getItem('adminPass') || (window.LasGuarasApp && window.LasGuarasApp.leerClave())) return; }catch(err){}
+  fetch('/api/views?tipo=whatsapp&id=' + encodeURIComponent(${JSON.stringify(String(p.id)).replace(/</g, '\\u003c')}), { method:'POST', keepalive:true });
+});
 </script>`);
 };
 
