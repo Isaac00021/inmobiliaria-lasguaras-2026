@@ -147,6 +147,17 @@ function cardHTML(p){
   `;
 }
 
+/* reordena las tarjetas que se están viendo, sin perder el filtro ni la búsqueda */
+function ordenarTarjetas(){
+  const orden = document.getElementById('fOrden').value;
+  const de = card => PROPERTIES.find(p => String(p.id) === card.querySelector('[data-detail]').dataset.detail) || {};
+  const precio = p => Number(p.price) || (orden === 'menor' ? Infinity : 0);   // sin precio: al final
+  [...propGrid.querySelectorAll('.prop-card')].map(card => [card, de(card)])
+    .sort(([, a], [, b]) => (orden === 'menor' ? precio(a) - precio(b) : orden === 'mayor' ? precio(b) - precio(a) : 0) || (b.createdAt || 0) - (a.createdAt || 0))
+    .forEach(([card]) => propGrid.append(card));
+}
+document.getElementById('fOrden').addEventListener('change', ordenarTarjetas);
+
 function renderProps(filter='todas'){
   currentTypeFilter = filter;
   if(typeof fillZones === 'function' && typeof plano !== 'undefined') fillZones();
@@ -163,6 +174,7 @@ function renderProps(filter='todas'){
     card.innerHTML = cardHTML(p);
     propGrid.appendChild(card);
   });
+  ordenarTarjetas();
   observeReveal();
 }
 
@@ -674,6 +686,7 @@ document.getElementById('searchBtn').addEventListener('click', ()=>{
       propGrid.appendChild(card);
     });
   }
+  ordenarTarjetas();
   document.getElementById('propiedades').scrollIntoView({behavior:'smooth'});
   showToast(`${list.length} propiedad(es) encontradas`);
 });

@@ -53,6 +53,9 @@ export default async (req, context) => {
   const image = photos[0] || `${origin}/portada.jpg`;
   const url = `${origin}/p/${encodeURIComponent(p.id)}`;
   const home = `/?p=${encodeURIComponent(p.id)}`;
+  // si vino de una red, se conserva en el enlace de la vista previa (Facebook abre ese)
+  const de = new URL(req.url).searchParams.get('de');
+  const ogUrl = ['facebook', 'instagram', 'tiktok'].includes(de) ? `${url}?de=${de}` : url;
 
   // datos para buscadores
   const data = {
@@ -70,7 +73,7 @@ ${sold ? '<meta name="robots" content="noindex">' : ''}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(specs)}">
 <meta property="og:image" content="${esc(image)}">
-<meta property="og:url" content="${esc(url)}">
+<meta property="og:url" content="${esc(ogUrl)}">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`,
 `<h1>${esc(status + p.title)}</h1>
@@ -97,13 +100,9 @@ ${/^https:\/\//.test(p.video || '') ? `<div class="botones"><a href="${esc(p.vid
     fetch('/api/views?id=' + encodeURIComponent(id), { method:'POST' });
   }catch(e){}
 })();
-document.addEventListener('click', function(e){
-  var a = e.target.closest && e.target.closest('a[href^="https://wa.me/504"]');
-  if(!a) return;
-  try{ if(sessionStorage.getItem('adminPass') || (window.LasGuarasApp && window.LasGuarasApp.leerClave())) return; }catch(err){}
-  fetch('/api/views?tipo=whatsapp&id=' + encodeURIComponent(${JSON.stringify(String(p.id)).replace(/</g, '\\u003c')}), { method:'POST', keepalive:true });
-});
-</script>`);
+</script>
+<script>window.PROP_ID = ${JSON.stringify(String(p.id)).replace(/</g, '\\u003c')};</script>
+<script src="/toques.js"></script>`);
 };
 
 export const config = { path: '/p/:id' };

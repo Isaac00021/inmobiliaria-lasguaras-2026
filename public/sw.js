@@ -1,5 +1,5 @@
 /* Guarda lo último que se vio para mostrarlo sin internet. Siempre intenta primero la red. */
-const CACHE = 'guaras-v5';
+const CACHE = 'guaras-v6';
 const FOTOS = 'guaras-fotos-v1';
 const MAX_FOTOS = 150;
 const BASE = ['/', '/estilos.css', '/principal.js', '/manifest.json', '/chat.css', '/responsive.css', '/chat.js', '/extras.js', '/mas.js', '/panel.js', '/actualizar.js',

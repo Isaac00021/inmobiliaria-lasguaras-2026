@@ -15,7 +15,7 @@
   const price = p => fmtL(p.price) + (p.operation === 'renta' ? ' al mes' : '');
 
   function textFor(p, red){
-    const link = `${location.origin}/p/${encodeURIComponent(p.id)}`;
+    const link = `${location.origin}/p/${encodeURIComponent(p.id)}?de=${red}`;
     const what = `${p.type[0].toUpperCase() + p.type.slice(1)} en ${p.operation === 'renta' ? 'renta' : 'venta'}`;
     const specs = [p.location && '📍 ' + p.location, p.beds && `🛏️ ${p.beds} habitaciones`, p.baths && `🛁 ${p.baths} baños`, p.area && '📐 ' + p.area].filter(Boolean).join('\n');
     const head = `🏡 ${what}: ${p.title}\n💰 ${price(p)}${p.status === 'reservada' ? ' (reservada)' : ''}\n${specs}`;

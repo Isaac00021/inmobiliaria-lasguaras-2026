@@ -78,11 +78,13 @@
         <div class="pa-tiles">${tile(status('disponible'), 'Disponibles')}${tile(status('reservada'), 'Reservadas')}${tile(status('vendida'), 'Vendidas o rentadas')}</div>
         <h5>Las más vistas</h5>${top.length ? bars(top) : empty('Todavía no hay propiedades.')}</section>
       <section class="pa-toques"></section>
+      <section class="pa-origen"></section>
       <section class="pa-testi"></section>
       <section class="pa-backups"></section>`;
     testimonios();
     llamadas();
     toques();
+    origenes();
     backups();
 
     const follow = async (b, body) => {
@@ -140,6 +142,24 @@
       <div class="pa-tiles">${tile(total('whatsapp'), 'Toques a WhatsApp')}${tile(total('visita'), 'Visitas pedidas')}</div>
       <h5>Propiedades con más toques a WhatsApp</h5>${rows('whatsapp').length ? bars(rows('whatsapp')) : empty('Todavía no hay datos.')}
       <h5>Propiedades con más visitas pedidas</h5>${rows('visita').length ? bars(rows('visita')) : empty('Todavía no hay datos.')}`;
+  }
+
+  async function origenes(){
+    const box = view.querySelector('.pa-origen');
+    let data;
+    try{ data = await api('?origenes=1', {}, '/views'); }
+    catch(e){ box.innerHTML = '<h4>De dónde llegan</h4>' + empty('No se pudieron cargar.'); return; }
+    const redes = [['Facebook','facebook'],['Instagram','instagram'],['TikTok','tiktok']];
+    const filas = (campo, lista) => bars(lista.map(([nombre, k]) => [nombre, data[k]?.[campo] || 0]));
+    box.innerHTML = `<h4>De dónde llegan</h4>
+      <h5>Toques a WhatsApp</h5>${filas('whatsapp', [...redes, ['Otros o directo','otros']])}
+      <h5>Personas que entraron</h5>${filas('llegada', redes)}
+      <h5>Enlaces para tus perfiles</h5>
+      ${redes.map(([nombre, k]) => `<div class="pa-row"><span><b>${nombre}</b><small>${location.origin}/?de=${k}</small></span><button type="button" class="btn btn-outline-dark btn-sm" data-enlace="${k}">Copiar</button></div>`).join('')}`;
+    box.querySelectorAll('[data-enlace]').forEach(b => b.onclick = async () => {
+      try{ await navigator.clipboard.writeText(`${location.origin}/?de=${b.dataset.enlace}`); showToast('Enlace copiado ✅'); }
+      catch(e){ showToast('Mantené presionado el enlace para copiarlo'); }
+    });
   }
 
   // la app de Android (WebView) no permite descargar archivos
