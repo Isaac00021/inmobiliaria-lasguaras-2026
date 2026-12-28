@@ -123,11 +123,16 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
+                String[] tipos = params.getAcceptTypes();
+                if (tipos.length > 0 && tipos[0].startsWith("video")) {
+                    galeria("video/*", false);
+                    return true;
+                }
                 new AlertDialog.Builder(MainActivity.this)
                     .setItems(new String[] { "Tomar foto", "Elegir de la galería" }, new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int cual) {
                             if (cual == 0) { tomadas.clear(); tomarFoto(); }
-                            else galeria();
+                            else galeria("image/*", true);
                         }
                     })
                     .setOnCancelListener(new DialogInterface.OnCancelListener() {
@@ -137,11 +142,11 @@ public class MainActivity extends Activity {
                 return true;
             }
 
-            private void galeria() {
+            private void galeria(String tipo, boolean varios) {
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("image/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                intent.setType(tipo);
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, varios);
                 try {
                     startActivityForResult(intent, PICK_FILES);
                 } catch (ActivityNotFoundException e) {

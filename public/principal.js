@@ -347,6 +347,9 @@ const PROP_FIELDS = { pTitle:'title', pType:'type', pOperation:'operation', pSta
 
 function openPropForm(p){
   editingId = p ? p.id : null;
+  document.getElementById('pVideoFile').value = '';
+  document.getElementById('pVideoQuitar').checked = false;
+  document.getElementById('pVideoQuitarFila').style.display = p?.videoFile ? 'block' : 'none';
   propForm.reset();
   if(p) Object.entries(PROP_FIELDS).forEach(([field, key])=>{ document.getElementById(field).value = p[key] ?? ''; });
   if(p) document.getElementById('pStatus').value = p.status || 'disponible';
@@ -433,6 +436,12 @@ propForm.addEventListener('submit', async (e)=>{
     };
     if(payload.video && !payload.video.startsWith('https://')){ showToast('El enlace del video debe empezar con https://'); return; }
 
+    const videoNuevo = document.getElementById('pVideoFile').files[0];
+    if(videoNuevo){
+      try{ payload.videoFile = await subirVideo(videoNuevo, pct => submitBtn.textContent = `Subiendo video ${pct}%…`); }
+      catch(e){ showToast(e.message); return; }
+    } else if(document.getElementById('pVideoQuitar').checked) payload.videoFile = '';
+
     const query = editingId ? `?id=${encodeURIComponent(editingId)}` : '';
     const res = await fetch(`${API_BASE}/properties${query}`, {
       method: editingId ? 'PUT' : 'POST',
@@ -467,6 +476,25 @@ propForm.addEventListener('submit', async (e)=>{
     submitBtn.textContent = editingId ? 'Guardar cambios' : 'Publicar propiedad';
   }
 });
+
+/* sube el video en partes de 3 MB y devuelve su identificador */
+async function subirVideo(file, avance){
+  const PARTE = 3 * 1024 * 1024;
+  if(!['video/mp4','video/webm','video/quicktime'].includes(file.type)) throw new Error('Ese formato de video no se admite. Usá MP4.');
+  if(file.size > 60 * 1024 * 1024) throw new Error('El video pesa más de 60 MB. Recortalo o bajale la calidad.');
+  const id = crypto.randomUUID();
+  const enviar = async (query, type, body) => {
+    const res = await fetch(`${API_BASE}/video?id=${id}&${query}`, { method:'POST', body,
+      headers:{ 'Content-Type':type, 'x-admin-password': sessionStorage.getItem('adminPass') || '', 'x-device-token': deviceToken() } }).catch(() => null);
+    if(!res?.ok) throw new Error('No se pudo subir el video. Revisá tu conexión e intentá de nuevo.');
+  };
+  for(let n = 0; n * PARTE < file.size; n++){
+    avance(Math.round(n * PARTE / file.size * 100));
+    await enviar(`n=${n}`, 'application/octet-stream', file.slice(n * PARTE, (n + 1) * PARTE));
+  }
+  await enviar('fin=1', 'application/json', JSON.stringify({ type:file.type, size:file.size }));
+  return id;
+}
 
 /* ==================================================================
    ADMIN: ELIMINAR PROPIEDAD
@@ -557,6 +585,7 @@ function openModal(id){
     <div class="prop-loc" style="margin-bottom:14px;">📍 ${esc(p.location || '')}</div>
     <p class="modal-desc">${esc(p.description || '')}</p>
     ${/^https:\/\//.test(p.video || '') ? `<a class="btn btn-gold btn-block" style="margin-bottom:14px" href="${esc(p.video)}" target="_blank" rel="noopener">🎥 Ver video o recorrido</a>` : ''}
+    ${p.videoFile ? `<video controls playsinline preload="metadata" src="${API_BASE}/video?id=${esc(p.videoFile)}" style="width:100%; max-height:60vh; border-radius:12px; background:#000; margin-bottom:14px;"></video>` : ''}
     <ul class="modal-features">
       ${p.beds ? `<li>${p.beds} habitaciones</li>` : ''}
       ${p.baths ? `<li>${p.baths} baños</li>` : ''}
@@ -1112,3 +1141,8 @@ document.getElementById('year').textContent = new Date().getFullYear();
 loadProperties();
 observeReveal();
 maybeStartCounters();
+
+/* al cerrar la ficha, el video deja de sonar */
+new MutationObserver(() => {
+  if(!modalBox.parentElement.classList.contains('open')) modalBox.querySelector('video')?.pause();
+}).observe(modalBox.parentElement, { attributes:true, attributeFilter:['class'] });

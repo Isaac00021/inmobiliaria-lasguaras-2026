@@ -81,6 +81,7 @@ ${sold ? '<meta name="robots" content="noindex">' : ''}
 <p>📍 ${esc(specs)}</p>
 ${photos.map((src, i) => `<img class="foto" src="${esc(src)}" alt="${esc(`${p.title}, foto ${i + 1}`)}"${i ? ' loading="lazy"' : ''}>`).join('\n')}
 <p class="desc">${esc(p.description)}</p>
+${p.videoFile ? `<video controls playsinline preload="metadata" src="/api/video?id=${esc(p.videoFile)}" style="width:100%;max-height:60vh;background:#000"></video>` : ''}
 ${/^https:\/\//.test(p.video || '') ? `<div class="botones"><a href="${esc(p.video)}" target="_blank" rel="noopener">🎥 Ver video o recorrido</a></div>` : ''}
 <div class="botones">
   ${sold ? '<a class="principal" href="/#propiedades">Ver otras propiedades</a>' : `<a class="principal" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola, me interesa la propiedad: ${p.title} ${url}`)}" target="_blank" rel="noopener">Consultar por WhatsApp</a>

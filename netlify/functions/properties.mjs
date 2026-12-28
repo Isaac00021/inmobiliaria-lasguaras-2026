@@ -2,6 +2,7 @@ import { getStore } from '@netlify/blobs';
 import { purgarCatalogo, CACHE_CATALOGO } from '../lib/cache.mjs';
 import { esAdmin } from '../lib/admin.mjs';
 import { fotoStore, fotoUrl, guardarFotos, borrarFotos, MAX_FOTOS } from '../lib/fotos.mjs';
+import { videoStore, esVideoId, borrarVideo } from '../lib/videos.mjs';
 
 export default async (req) => {
   // "strong": las fotos llegan en varias tandas y cada una debe ver la anterior
@@ -103,8 +104,14 @@ export default async (req) => {
       }
     }
 
+    // video subido: si no llega el campo se conserva; vacío lo quita
+    let videoFile = old?.videoFile || '';
+    if (body.videoFile === '') videoFile = '';
+    else if (esVideoId(body.videoFile) && (await videoStore().get(`${body.videoFile}/meta`, { type: 'json' }))) videoFile = body.videoFile;
+
     const property = {
       id,
+      videoFile,
       title: String(body.title || '').slice(0, 120),
       description: String(body.description || '').slice(0, 1000),
       price: Number(body.price) || 0,
@@ -128,6 +135,7 @@ export default async (req) => {
 
     await store.setJSON(id, property);
     if (replaced) await borrarFotos(old?.photos);
+    if (old?.videoFile && old.videoFile !== videoFile) await borrarVideo(old.videoFile);
     await purgarCatalogo();
     return new Response(JSON.stringify(property), {
       status: old ? 200 : 201,
@@ -153,6 +161,7 @@ export default async (req) => {
     const gone = await store.get(id, { type: 'json' });
     await store.delete(id);
     await borrarFotos(gone?.photos);
+    await borrarVideo(gone?.videoFile);
     await purgarCatalogo();
     return new Response(JSON.stringify({ ok: true }), {
       headers: { 'Content-Type': 'application/json', ...cors },
