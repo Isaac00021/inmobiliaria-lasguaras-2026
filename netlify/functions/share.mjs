@@ -55,7 +55,7 @@ export default async (req, context) => {
   const home = `/?p=${encodeURIComponent(p.id)}`;
   // si vino de una red, se conserva en el enlace de la vista previa (Facebook abre ese)
   const de = new URL(req.url).searchParams.get('de');
-  const ogUrl = ['facebook', 'instagram', 'tiktok'].includes(de) ? `${url}?de=${de}` : url;
+  const ogUrl = ['facebook', 'instagram', 'tiktok', 'whatsapp'].includes(de) ? `${url}?de=${de}` : url;
 
   // datos para buscadores
   const data = {

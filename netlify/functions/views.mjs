@@ -19,7 +19,7 @@ export default async (req) => {
     const total = (await origenes.get(red, { type: 'json' })) || {};
     await origenes.setJSON(red, { ...total, [campo]: (total[campo] || 0) + 1 });
   };
-  const REDES = ['facebook', 'instagram', 'tiktok'];
+  const REDES = ['facebook', 'instagram', 'tiktok', 'whatsapp'];
   if (req.method === 'POST' && tipo === 'llegada') {
     if (!REDES.includes(de)) return json({ error: 'No válido' }, 400);
     await sumar(de, 'llegada');

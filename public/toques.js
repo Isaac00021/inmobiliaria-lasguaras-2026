@@ -1,5 +1,5 @@
 /* Cuenta los toques a WhatsApp del negocio (nunca los del administrador). No guarda quién fue. */
-const REDES_ORIGEN = ['facebook', 'instagram', 'tiktok'];
+const REDES_ORIGEN = ['facebook', 'instagram', 'tiktok', 'whatsapp'];
 /* de qué red llegó: por el enlace (?de=facebook) o, si no lo trae, por la página anterior */
 const origen = (() => {
   const enlace = new URLSearchParams(location.search).get('de');

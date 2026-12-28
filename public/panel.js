@@ -151,7 +151,7 @@
     let data;
     try{ data = await api('?origenes=1', {}, '/views'); }
     catch(e){ box.innerHTML = '<h4>De dónde llegan</h4>' + empty('No se pudieron cargar.'); return; }
-    const redes = [['Facebook','facebook'],['Instagram','instagram'],['TikTok','tiktok']];
+    const redes = [['Facebook','facebook'],['Instagram','instagram'],['TikTok','tiktok'], ['WhatsApp','whatsapp']];
     const filas = (campo, lista) => bars(lista.map(([nombre, k]) => [nombre, data[k]?.[campo] || 0]));
     box.innerHTML = `<h4>De dónde llegan</h4>
       <h5>Toques a WhatsApp</h5>${filas('whatsapp', [...redes, ['Otros o directo','otros']])}
