@@ -3,6 +3,7 @@ import { purgarCatalogo, CACHE_CATALOGO } from '../lib/cache.mjs';
 import { esAdmin } from '../lib/admin.mjs';
 import { fotoStore, fotoUrl, guardarFotos, borrarFotos, MAX_FOTOS } from '../lib/fotos.mjs';
 import { videoStore, esVideoId, borrarVideo, recuperarVideo } from '../lib/videos.mjs';
+import { aPapelera } from '../lib/papelera.mjs';
 
 export default async (req) => {
   // "strong": las fotos llegan en varias tandas y cada una debe ver la anterior
@@ -160,6 +161,7 @@ export default async (req) => {
       });
     }
     const gone = await store.get(id, { type: 'json' });
+    if (gone) await aPapelera(gone);
     await store.delete(id);
     await borrarFotos(gone?.photos);
     await borrarVideo(gone?.videoFile);

@@ -44,3 +44,13 @@ export async function borrarFotos(photos = []) {
     }
   }
 }
+
+// trae de la papelera una foto que ya no está
+export async function recuperarFoto(ref) {
+  if (!String(ref).startsWith('foto:')) return;
+  for (const key of [ref.slice(5), `${ref.slice(5)}-m`]) {
+    if (await fotoStore().get(key, { type: 'arrayBuffer' })) continue;
+    const bytes = await papeleraStore().get(key, { type: 'arrayBuffer' });
+    if (bytes) await fotoStore().set(key, new Blob([bytes]));
+  }
+}

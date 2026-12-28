@@ -3,7 +3,7 @@
 //   info/<tipo>/<fecha>    cuántas propiedades y conversaciones tiene
 // Las fotos no se copian cada semana: se apartan en "papelera-fotos" cuando se borran (ver fotos.mjs).
 import { getStore } from '@netlify/blobs';
-import { fotoStore, papeleraStore } from './fotos.mjs';
+import { recuperarFoto } from './fotos.mjs';
 import { recuperarVideo } from './videos.mjs';
 
 const GUARDAR = { semanal: 8, manual: 3 }; // cuántas se conservan de cada tipo
@@ -51,15 +51,6 @@ export async function listarRespaldos() {
 }
 
 export const leerRespaldo = (id) => leer(store(), `copia/${id}`);
-
-async function recuperarFoto(ref) {
-  if (!String(ref).startsWith('foto:')) return;
-  for (const key of [ref.slice(5), `${ref.slice(5)}-m`]) {
-    if (await fotoStore().get(key, { type: 'arrayBuffer' })) continue;
-    const bytes = await papeleraStore().get(key, { type: 'arrayBuffer' });
-    if (bytes) await fotoStore().set(key, new Blob([bytes]));
-  }
-}
 
 // Solo vuelve a crear lo que falta: nunca pisa algo que existe hoy
 export async function recuperar(copia) {

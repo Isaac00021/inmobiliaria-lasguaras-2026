@@ -80,12 +80,14 @@
       <section class="pa-toques"></section>
       <section class="pa-origen"></section>
       <section class="pa-testi"></section>
+      <section class="pa-papelera"></section>
       <section class="pa-backups"></section>`;
     testimonios();
     llamadas();
     toques();
     origenes();
     backups();
+    papelera();
 
     const follow = async (b, body) => {
       b.disabled = true;
@@ -159,6 +161,24 @@
     box.querySelectorAll('[data-enlace]').forEach(b => b.onclick = async () => {
       try{ await navigator.clipboard.writeText(`${location.origin}/?de=${b.dataset.enlace}`); showToast('Enlace copiado ✅'); }
       catch(e){ showToast('Mantené presionado el enlace para copiarlo'); }
+    });
+  }
+
+  async function papelera(){
+    const box = view.querySelector('.pa-papelera');
+    let list;
+    try{ list = await api('', {}, '/papelera'); }
+    catch(e){ box.innerHTML = '<h4>🗑️ Papelera</h4>' + empty('No se pudo cargar.'); return; }
+    box.innerHTML = `<h4>🗑️ Papelera</h4>
+      <p class="pa-empty">Las propiedades borradas se guardan 60 días.</p>
+      ${list.map((p, i) => `<div class="pa-row"><span><b>${esc(p.title || 'Sin título')}</b><small style="white-space:normal">${fmtL(p.price)} · ${esc(p.location)} · quedan ${p.dias} ${p.dias === 1 ? 'día' : 'días'}</small></span><button type="button" class="btn btn-primary btn-sm" data-volver="${i}">Restaurar</button></div>`).join('') || empty('La papelera está vacía.')}`;
+    box.querySelectorAll('[data-volver]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try{
+        await api('', { method:'POST', body: JSON.stringify({ restaurar: list[b.dataset.volver].id }) }, '/papelera');
+        showToast('Propiedad restaurada ✅');
+        setTimeout(() => location.reload(), 1500);
+      }catch(e){ b.disabled = false; showToast('No se pudo restaurar. Intentá de nuevo.'); }
     });
   }
 
