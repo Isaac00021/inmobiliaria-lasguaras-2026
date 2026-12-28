@@ -1,5 +1,5 @@
 import { esAdmin } from '../lib/admin.mjs';
-import { videoStore, esVideoId, PARTE, MAX_VIDEO } from '../lib/videos.mjs';
+import { videoStore, esVideoId, videoBorrado, PARTE, MAX_VIDEO } from '../lib/videos.mjs';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 const TIPOS = ['video/mp4', 'video/webm', 'video/quicktime'];
@@ -18,7 +18,7 @@ export default async (req) => {
       const { type, size } = await req.json();
       const total = Math.ceil(size / PARTE);
       const { blobs } = await store.list({ prefix: `${id}/` });
-      if (!TIPOS.includes(type) || !(size > 0 && size <= MAX_VIDEO) || blobs.length !== total) return json({ error: 'El video llegó incompleto' }, 400);
+      if (!TIPOS.includes(type) || !(size > 0 && size <= MAX_VIDEO) || blobs.filter((b) => /\/\d+$/.test(b.key)).length !== total) return json({ error: 'El video llegó incompleto' }, 400);
       await store.setJSON(`${id}/meta`, { type, size });
       return json({ ok: true });
     }
@@ -31,7 +31,7 @@ export default async (req) => {
 
   // Ver: el navegador pide el video por trozos (Range) y así puede adelantarlo
   const meta = await store.get(`${id}/meta`, { type: 'json' });
-  if (!meta) return new Response('Video no encontrado', { status: 404 });
+  if (!meta || (await videoBorrado(id))) return new Response('Video no encontrado', { status: 404 });
   const leer = async (n) => new Uint8Array(await store.get(`${id}/${n}`, { type: 'arrayBuffer' }));
   const headers = { 'Content-Type': meta.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' };
 

@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
+    private View videoGrande; // video en pantalla completa
+    private WebChromeClient.CustomViewCallback alCerrarVideo;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -95,6 +97,26 @@ public class MainActivity extends Activity {
 
         // Permite al administrador elegir fotos y muestra las ventanas de confirmación
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View vista, CustomViewCallback callback) {
+                if (videoGrande != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                videoGrande = vista;
+                alCerrarVideo = callback;
+                vista.setBackgroundColor(0xFF000000);
+                ((FrameLayout) getWindow().getDecorView()).addView(vista, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                cerrarVideo();
+            }
+
             @Override
             public void onProgressChanged(WebView view, int avance) {
                 barra.setProgress(avance);
@@ -423,7 +445,17 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (videoGrande != null) cerrarVideo(); // "atrás" sale de la pantalla completa
+        else if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    private void cerrarVideo() {
+        if (videoGrande == null) return;
+        ((FrameLayout) getWindow().getDecorView()).removeView(videoGrande);
+        videoGrande = null;
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        alCerrarVideo.onCustomViewHidden();
+        alCerrarVideo = null;
     }
 }

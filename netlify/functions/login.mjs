@@ -1,7 +1,7 @@
 // Inicio de sesión del administrador y registro de dispositivos.
 // La contraseña vive en la variable de entorno ADMIN_PASSWORD de Netlify, nunca en el código.
 import { randomBytes, randomInt } from 'node:crypto';
-import { adminStore, hash, codeTopic, mailConfig, codesEnabled, passwordOk, deviceOk, esAdmin, crearSesion, sesionOk, cerrarSesion } from '../lib/admin.mjs';
+import { adminStore, hash, codeTopic, mailConfig, codesEnabled, deviceOk, esAdmin, crearSesion, sesionOk, cerrarSesion, claveOk } from '../lib/admin.mjs';
 
 const CODE_MINUTES = 10;
 const MAX_TRIES = 5;       // intentos por código
@@ -98,7 +98,7 @@ export default async (req) => {
 
   const { password, code, sendCode: wantsCode, name } = (await req.json().catch(() => null)) || {};
   if (await sesionOk(password, req)) return json({ ok: true });
-  if (!passwordOk(password)) return json({ ok: false }, 401);
+  if (!(await claveOk(password, req))) return json({ ok: false }, 401);
   if (await deviceOk(req)) return json({ ok: true, session: await crearSesion(req.headers.get('x-device-token')) });
 
   if (code) {

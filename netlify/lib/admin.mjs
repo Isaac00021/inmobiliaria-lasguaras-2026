@@ -61,8 +61,25 @@ export async function cerrarSesion(token) {
   if (esToken(token)) await adminStore().delete(claveSesion(token));
 }
 
+// Límite de intentos: 10 contraseñas malas desde una misma red la bloquean 15 minutos.
+// Las sesiones ya abiertas siguen funcionando.
+const MAX_FALLOS = 10;
+const BLOQUEO = 15 * 60_000;
+
+export async function claveOk(value, req) {
+  if (!value || esToken(value)) return false;
+  const store = adminStore();
+  const key = `fallos/${hash(req.headers.get('x-nf-client-connection-ip') || 'sin-ip')}`;
+  const previo = await store.get(key, { type: 'json' });
+  const vigente = previo && Date.now() - previo.desde < BLOQUEO ? previo : null;
+  if (vigente?.n >= MAX_FALLOS) return false;
+  if (passwordOk(value)) return true;
+  await store.setJSON(key, { n: (vigente?.n || 0) + 1, desde: vigente?.desde || Date.now() });
+  return false;
+}
+
 // sesión válida, o contraseña correcta Y dispositivo registrado
 export const esAdmin = async (req) => {
   const value = req.headers.get('x-admin-password');
-  return (await sesionOk(value, req)) || (passwordOk(value) && (await deviceOk(req)));
+  return (await sesionOk(value, req)) || ((await claveOk(value, req)) && (await deviceOk(req)));
 };

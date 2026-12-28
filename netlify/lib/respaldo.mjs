@@ -4,6 +4,7 @@
 // Las fotos no se copian cada semana: se apartan en "papelera-fotos" cuando se borran (ver fotos.mjs).
 import { getStore } from '@netlify/blobs';
 import { fotoStore, papeleraStore } from './fotos.mjs';
+import { recuperarVideo } from './videos.mjs';
 
 const GUARDAR = { semanal: 8, manual: 3 }; // cuántas se conservan de cada tipo
 
@@ -67,7 +68,8 @@ export async function recuperar(copia) {
   for (const prop of copia.propiedades) {
     if (await leer(p, prop.id)) continue;
     for (const ref of prop.photos || []) await recuperarFoto(ref);
-    await p.setJSON(prop.id, prop);
+    const conVideo = prop.videoFile && (await recuperarVideo(prop.videoFile));
+    await p.setJSON(prop.id, prop.videoFile && !conVideo ? { ...prop, videoFile: '' } : prop);
     nProps++;
   }
   for (const { conv, leido, mensajes } of copia.conversaciones) {

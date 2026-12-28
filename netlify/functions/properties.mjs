@@ -2,7 +2,7 @@ import { getStore } from '@netlify/blobs';
 import { purgarCatalogo, CACHE_CATALOGO } from '../lib/cache.mjs';
 import { esAdmin } from '../lib/admin.mjs';
 import { fotoStore, fotoUrl, guardarFotos, borrarFotos, MAX_FOTOS } from '../lib/fotos.mjs';
-import { videoStore, esVideoId, borrarVideo } from '../lib/videos.mjs';
+import { videoStore, esVideoId, borrarVideo, recuperarVideo } from '../lib/videos.mjs';
 
 export default async (req) => {
   // "strong": las fotos llegan en varias tandas y cada una debe ver la anterior
@@ -134,6 +134,7 @@ export default async (req) => {
     if (property.price > 0 && before > property.price) property.prevPrice = before;
 
     await store.setJSON(id, property);
+    if (videoFile) await recuperarVideo(videoFile);
     if (replaced) await borrarFotos(old?.photos);
     if (old?.videoFile && old.videoFile !== videoFile) await borrarVideo(old.videoFile);
     await purgarCatalogo();
